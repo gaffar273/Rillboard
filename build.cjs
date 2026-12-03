@@ -3,18 +3,20 @@ const path = require('node:path');
 const vm = require('node:vm');
 const destination = path.join(__dirname, 'dist');
 const { execFileSync } = require('node:child_process');
-const files = ['index.html', 'drawing.html', 'styles.css', 'india-boundary.js','perfect-freehand.js','shapes.js','geometry.js', 'device-storage.js', 'workspace-store.js', 'board-pdf.js','app.js', 'plugins.js', 'teacher.css', 'teacher-core.js', 'teacher-store.js', 'teacher.js', 'icon.svg'];
+const files = ['index.html', 'drawing.html', 'styles.css', 'india-boundary.js','perfect-freehand.js','shapes.js','geometry.js', 'device-storage.js', 'workspace-store.js', 'board-pdf.js','document-import.js','app.js', 'plugins.js', 'teacher.css', 'teacher-core.js', 'teacher-store.js', 'teacher.js', 'icon.svg'];
 const drawing = fs.readFileSync(path.join(__dirname, 'drawing.html'), 'utf8');
 if (!drawing.includes('id="canvas"') || !drawing.includes('src="app.js"')) {
   throw new Error('The standalone drawing entry must load the offline canvas.');
 }
 // The executable embeds drawing.html; index.html only hands off the Windows download.
-for (const file of ['india-boundary.js','perfect-freehand.js','shapes.js','geometry.js', 'device-storage.js', 'workspace-store.js', 'board-pdf.js','app.js', 'plugins.js', 'teacher-core.js', 'teacher-store.js', 'teacher.js']) new vm.Script(fs.readFileSync(path.join(__dirname, file), 'utf8'), { filename: file });
+for (const file of ['india-boundary.js','perfect-freehand.js','shapes.js','geometry.js', 'device-storage.js', 'workspace-store.js', 'board-pdf.js','document-import.js','app.js', 'plugins.js', 'teacher-core.js', 'teacher-store.js', 'teacher.js']) new vm.Script(fs.readFileSync(path.join(__dirname, file), 'utf8'), { filename: file });
 if (path.resolve(destination) !== path.resolve(__dirname, 'dist')) throw new Error('Invalid build directory');
 fs.rmSync(destination, { recursive: true, force: true });
 fs.mkdirSync(destination, { recursive: true });
 for (const file of files) fs.copyFileSync(path.join(__dirname, file), path.join(destination, file));
 fs.cpSync(path.join(__dirname, 'fonts'), path.join(destination, 'fonts'), { recursive: true });
+// The PDF and Word readers load on first use and must travel with the app.
+fs.cpSync(path.join(__dirname, 'vendor'), path.join(destination, 'vendor'), { recursive: true });
 fs.copyFileSync(path.join(__dirname, 'Open Drawing.cmd'), path.join(destination, 'Open Drawing.cmd'));
 for (const file of ['Install Drawing.cmd', 'install.ps1']) fs.copyFileSync(path.join(__dirname, file), path.join(destination, file));
 fs.copyFileSync(path.join(__dirname, 'README.md'), path.join(destination, 'README.md'));

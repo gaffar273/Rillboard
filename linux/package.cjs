@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'dist', 'rillboard-linux.tar.gz');
 const files = ['drawing.html', 'icon.svg', 'styles.css', 'fonts', 'india-boundary.js',
   'perfect-freehand.js', 'shapes.js', 'geometry.js', 'device-storage.js', 'workspace-store.js',
-  'board-pdf.js', 'app.js', 'plugins.js', 'teacher.css', 'teacher-core.js', 'teacher-store.js',
+  'board-pdf.js', 'document-import.js', 'vendor', 'app.js', 'plugins.js', 'teacher.css', 'teacher-core.js', 'teacher-store.js',
   ...(fs.existsSync(path.join(root, 'teacher-classroom.js')) ? ['teacher-classroom.js'] : []),
   'teacher.js', 'LICENSE', 'windows/THIRD-PARTY-NOTICES.txt', 'linux/install.sh',
   'linux/launch.sh', 'linux/README.md'];

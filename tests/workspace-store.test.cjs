@@ -92,3 +92,28 @@ test('native autosave keeps legacy history readable and leaves archived scenes o
   assert.deepEqual(store.history()[0].scene,scene('next stroke'));
   assert.equal(store.history().length,20);
 });
+test('a picture is stored once per board however many versions keep it',()=>{
+  const {storage,store}=setup();
+  const src='data:image/webp;base64,'+'A'.repeat(5000);
+  const page=(note)=>({elements:[{type:'image',src,x:0,y:0,w:640,h:905},{type:'text',text:note,x:0,y:0}],background:'#ffffff',name:'Lesson',view:{x:0,y:0,zoom:1}});
+  store.create(page('one'),'Lesson');const id=store.current().id;
+  store.checkpoint(page('two'));store.checkpoint(page('three'));store.checkpoint(page('four'));
+  const raw=storage.getItem(store.key(id));
+  assert.equal(raw.split(src).length-1,1);
+  assert.ok(JSON.parse(raw).versions.length>=2);
+  const reopened=new Store(storage);
+  assert.equal(reopened.readScene(id).elements[0].src,src);
+  assert.ok(reopened.history().every(version=>version.scene.elements[0].src===src));
+  assert.equal(reopened.duplicate(id).elements[0].src,src);
+  assert.equal(reopened.organize('Renamed','Science'),'Renamed');
+  assert.equal(reopened.readScene(reopened.current().id).elements[0].src,src);
+});
+test('boards saved before pictures were shared still open',()=>{
+  const {storage,store}=setup();
+  const src='data:image/png;base64,'+'B'.repeat(200);
+  store.create(scene(),'Old');const id=store.current().id;
+  const old={scene:{elements:[{type:'image',src,x:0,y:0}],background:'#ffffff',name:'Old'},versions:[{at:1,scene:{elements:[{type:'image',src,x:5,y:5}],background:'#ffffff',name:'Old'}}]};
+  storage.setItem(store.key(id),JSON.stringify(old));
+  assert.equal(store.readScene(id).elements[0].src,src);
+  assert.equal(store.history()[0].scene.elements[0].src,src);
+});

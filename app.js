@@ -732,7 +732,50 @@
     try{const src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});const image=new Image();image.src=src;await image.decode();const scale=Math.min(1,600/image.width,500/image.height);const w=image.width*scale,h=image.height*scale,p={x:(canvas.clientWidth/2-view.x)/view.zoom,y:(canvas.clientHeight/2-view.y)/view.zoom},shape=make('image',p.x-w/2,p.y-h/2,w,h,{src});const before=snapshot();elements.push(shape);setTool('select');selected=new Set([shape.id]);commit(before);updateProperties();}catch{toast('This image could not be opened. Try a different image file.');}
   }
   $('#image-input').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)insertImage(file);});
-  canvas.addEventListener('dragover',e=>e.preventDefault());canvas.addEventListener('drop',e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)insertImage(file);});
+  // PDF and Word documents arrive as one picture per page, stacked down the board.
+  const D=window.DocumentImport;let importBusy=false;
+  function placePages(pages){
+    const boxes=D.layout(pages,(canvas.clientWidth/2-view.x)/view.zoom,(110-view.y)/view.zoom);
+    const shapes=boxes.map((box,i)=>make('image',box.x,box.y,box.w,box.h,{src:pages[i].src}));
+    const before=snapshot();elements.push(...shapes);setTool('select');selected=new Set(shapes.map(shape=>shape.id));commit(before);updateProperties();
+  }
+  function askPages(name,count){
+    return new Promise(resolve=>{
+      const dialog=$('#import-dialog'),from=$('#import-from'),to=$('#import-to');
+      $('#import-note').textContent=`${name} has ${count} pages. Choose up to ${D.MAX_PAGES} to place on the board.`;
+      from.max=to.max=count;from.value=1;to.value=D.MAX_PAGES;dialog.returnValue='';
+      dialog.addEventListener('close',()=>resolve(dialog.returnValue==='import'?D.pageRange(from.value,to.value,count):null),{once:true});
+      openDialog('#import-dialog');
+    });
+  }
+  async function importDocument(file){
+    const type=D.kind(file);
+    if(type==='old-word'){toast('Older .doc files cannot be read. Save the document as .docx or PDF, then import it.');return;}
+    if(!type){toast('Choose a PDF or a Word (.docx) document.');return;}
+    if(importBusy){toast('Another document is still being imported.');return;}
+    if(file.size>D.MAX_BYTES){toast('Choose a document smaller than 50 MB.');return;}
+    if(editing)finishText();
+    importBusy=true;
+    const progress=(done,total)=>toast(`Importing page ${done} of ${total}…`);
+    try{
+      toast('Opening '+file.name+'…');
+      const buffer=await file.arrayBuffer();let pages,left=0;
+      if(type==='pdf'){
+        const pdf=await D.openPdf(buffer);
+        try{
+          const range=pdf.count>D.MAX_PAGES?await askPages(file.name,pdf.count):{first:1,last:pdf.count};
+          if(!range){toast('Import cancelled.');return;}
+          pages=await pdf.pages(range.first,range.last,progress);
+        }finally{pdf.close();}
+      }else{const result=await D.wordPages(buffer,D.MAX_PAGES,progress);pages=result.pages;left=result.count-pages.length;}
+      if(elements.length+pages.length>2000){toast('This canvas is full. Save a copy and start a fresh canvas.');return;}
+      placePages(pages);
+      toast((pages.length===1?'1 page':pages.length+' pages')+' added to the board.'+(left>0?` The last ${left} did not fit; save the document as PDF to choose pages.`:''));
+    }catch(error){toast(error?.friendly?error.message:'This document could not be imported. Try a different file.');}
+    finally{importBusy=false;}
+  }
+  $('#document-input').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)importDocument(file);});
+  canvas.addEventListener('dragover',e=>e.preventDefault());canvas.addEventListener('drop',e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file){if(D.kind(file))importDocument(file);else insertImage(file);}});
   document.addEventListener('paste',e=>{if($('#presentation-stage').hidden===false||$('dialog[open]')||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;const image=[...e.clipboardData.items].find(item=>item.type.startsWith('image/'));if(image){e.preventDefault();insertImage(image.getAsFile());}else if(clipboard.length){e.preventDefault();duplicate(clipboard,30);}});
   function closeMenus(){ $('#main-menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false'); }
   function openDialog(id){closeMenus();if(editing)finishText();const dialog=$(id);if(!dialog.open)dialog.showModal();}
@@ -812,7 +855,7 @@
       `<section><h3>${name}</h3><div class="shape-grid">${buttons.join('')}</div></section>`).join('');
     openDialog('#shapes-dialog');
   }
-  const actions={shapes:openShapes,graph:()=>{openDialog('#graph-dialog');updateGraphMode();previewGraph();},'graph-paper':()=>{$('#graph-dialog').close();setTool('graphpaper');},open:()=>{closeMenus();if(desktop)desktop.postMessage(JSON.stringify({type:'open'}));else $('#file-input').click();},save:saveFile,export:openExport,help:()=>openDialog('#help-dialog'),new:()=>openDialog('#reset-dialog'),'confirm-new':()=>{const before=snapshot();elements=[];selected.clear();view={x:0,y:0,zoom:1};documentName='Untitled';$('#file-name').value=documentName;$('#reset-dialog').close();setTool('select');commit(before);},'close-dialog':()=>$$('dialog[open]').forEach(d=>d.close()),'export-svg':exportSvg,'export-png':exportPng,delete:deleteSelected,duplicate:()=>duplicate(),back:()=>layer(false),front:()=>layer(true),'close-library':()=>{$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}};
+  const actions={shapes:openShapes,graph:()=>{openDialog('#graph-dialog');updateGraphMode();previewGraph();},'graph-paper':()=>{$('#graph-dialog').close();setTool('graphpaper');},open:()=>{closeMenus();if(desktop)desktop.postMessage(JSON.stringify({type:'open'}));else $('#file-input').click();},save:saveFile,export:openExport,help:()=>openDialog('#help-dialog'),new:()=>openDialog('#reset-dialog'),'confirm-new':()=>{const before=snapshot();elements=[];selected.clear();view={x:0,y:0,zoom:1};documentName='Untitled';$('#file-name').value=documentName;$('#reset-dialog').close();setTool('select');commit(before);},'close-dialog':()=>$$('dialog[open]').forEach(d=>d.close()),'import-document':()=>{closeMenus();$('#document-input').click();},'export-svg':exportSvg,'export-png':exportPng,delete:deleteSelected,duplicate:()=>duplicate(),back:()=>layer(false),front:()=>layer(true),'close-library':()=>{$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}};
   Object.assign(actions,{boards:openBoards,templates:openTemplates,history:openHistory,'new-board':()=>newBoard(),present,'exit-present':exitPresent,'save-version':()=>workspaceAction(()=>{workspace.checkpoint(workspaceScene());renderHistory();toast('Version saved on this device.');})});
   Object.assign(actions,{undo:()=>undo(),redo:()=>undo(true),'select-all':()=>{setTool('select');selected=new Set(elements.map(el=>el.id));render();updateProperties();},'zoom-in':()=>zoomTo(view.zoom*1.2),'zoom-out':()=>zoomTo(view.zoom/1.2),'zoom-reset':()=>zoomTo(1),fit,settings:()=>openDialog('#settings-dialog'),quit:()=>{if(desktop){desktop.postMessage(JSON.stringify({type:'quit'}));return;}saveLocal();window.close();setTimeout(()=>toast('Your boards are saved. Close this window to exit.'),300);}});
   function setStylePanelOpen(open) {

@@ -226,7 +226,7 @@ sealed class DrawingWindow : Form {
             string content = Path.Combine(dataFolder, "Application");
             Directory.CreateDirectory(content);
             Assembly assembly = Assembly.GetExecutingAssembly();
-            foreach (string name in new[] { "index.html", "styles.css", "india-boundary.js", "perfect-freehand.js", "shapes.js", "geometry.js", "device-storage.js", "workspace-store.js", "board-pdf.js", "app.js", "plugins.js", "teacher.css", "teacher-core.js", "teacher-store.js", "teacher.js", "icon.svg", "fonts/geist.woff2", "fonts/instrument-serif-italic.woff2", "WebView2Loader.dll" }) {
+            foreach (string name in new[] { "index.html", "styles.css", "india-boundary.js", "perfect-freehand.js", "shapes.js", "geometry.js", "device-storage.js", "workspace-store.js", "board-pdf.js", "document-import.js", "app.js", "plugins.js", "teacher.css", "teacher-core.js", "teacher-store.js", "teacher.js", "icon.svg", "fonts/geist.woff2", "fonts/instrument-serif-italic.woff2", "vendor/pdf.min.js", "vendor/pdf.worker.min.js", "vendor/mammoth.browser.min.js", "WebView2Loader.dll" }) {
                 using (Stream source = assembly.GetManifestResourceStream("Assets." + name))
                 using (var memory = new MemoryStream()) {
                     source.CopyTo(memory);

@@ -8,6 +8,27 @@
   // Loading sanitizes elements and assigns fresh IDs; history tracks visible edits.
   const content = scene => JSON.stringify({elements:scene.elements.map(e => Object.fromEntries(Object.keys(e)
     .filter(k => k !== 'id' && (k !== 'text' || e.type === 'text')).sort().map(k => [k,e[k]]))),background:scene.background});
+  // A board keeps its history beside the scene, so a picture that stays on the
+  // board would be stored once per version. Each record holds one copy instead;
+  // imported document pages would otherwise fill browser storage in minutes.
+  const swapPictures = (record, swap) => {
+    const scene = s => ({...s,elements:s.elements.map(e => e.type === 'image' && typeof e.src === 'string' ? {...e,src:swap(e.src)} : e)});
+    return {...record,scene:scene(record.scene),versions:(record.versions || []).map(v => v.scene ? {...v,scene:scene(v.scene)} : v)};
+  };
+  const pack = record => {
+    const pictures = [], seen = new Map();
+    const packed = swapPictures(record, src => {
+      if (!src.startsWith('data:')) return src;
+      if (!seen.has(src)) { seen.set(src,pictures.length); pictures.push(src); }
+      return 'picture:' + seen.get(src);
+    });
+    return pictures.length ? {...packed,pictures} : record;
+  };
+  const unpack = record => {
+    if (!Array.isArray(record.pictures)) return record;
+    const {pictures,...rest} = record;
+    return swapPictures(rest, src => src.startsWith('picture:') ? pictures[Number(src.slice(8))] ?? src : src);
+  };
   const cleanName = value => String(value || 'Untitled').trim().slice(0,100) || 'Untitled';
   return class WorkspaceStore {
     constructor(storage) {
@@ -19,7 +40,7 @@
     readRecord(id = this.meta.activeId) {
       const board = JSON.parse(this.storage.getItem(this.key(id)) || 'null');
       if (!board || !Array.isArray(board.scene?.elements)) throw new Error('This board could not be opened.');
-      return board;
+      return unpack(board);
     }
     readScene(id) { return this.readRecord(id).scene; }
     versionScene(id,version) {
@@ -46,7 +67,7 @@
           return {at:version.at,slot:slot++,count:version.scene.elements.length,name:version.scene.name};
         });
       }
-      this.storage.setItem(this.key(id),JSON.stringify({scene,versions:entries}));
+      this.storage.setItem(this.key(id),JSON.stringify(pack({scene,versions:entries})));
     }
     writeMeta(meta) { this.storage.setItem(KEY,JSON.stringify(meta)); this.meta = meta; }
     list(query = '', folder = '') {
@@ -70,7 +91,7 @@
       const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2);
       const board = {id,name:cleanName(name),folder:String(folder).trim().slice(0,80),updatedAt:Date.now()};
       const data = {scene:{...clone(scene),name:board.name},versions:[]};
-      this.storage.setItem(this.key(id),JSON.stringify(data));
+      this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
       this.writeMeta({...this.meta,activeId:id,boards:[...this.meta.boards,board]});
       return clone(data.scene);
     }
@@ -96,7 +117,7 @@
     organize(name, folder) {
       const data = this.readRecord(), id = this.meta.activeId;
       data.scene.name = cleanName(name);
-      this.storage.setItem(this.key(id),JSON.stringify(data));
+      this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
       this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === id ? {...b,name:data.scene.name,folder:String(folder).trim().slice(0,80),updatedAt:Date.now()} : b)});
       return data.scene.name;
     }

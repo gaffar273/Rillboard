@@ -5,6 +5,12 @@ https://www.naturalearthdata.com/about/terms-of-use/
 
 perfect-freehand 1.2.2: Copyright 2021 Stephen Ruiz Ltd. The MIT license and copyright notice are included in perfect-freehand.js.
 
+PDF.js 3.11.174 (vendor/pdf.min.js, vendor/pdf.worker.min.js): Copyright 2023 Mozilla Foundation. Apache License 2.0; the notice is included in both files.
+https://github.com/mozilla/pdf.js
+
+Mammoth 1.13.0 (vendor/mammoth.browser.min.js): Copyright 2013 Michael Williamson. BSD 2-Clause License. The bundle includes JSZip, pako, bluebird, underscore, lop, xmlbuilder and other libraries under MIT-style licenses.
+https://github.com/mwilliamson/mammoth.js
+
 Microsoft Edge WebView2 Loader 1.0.3650.0: Copyright Microsoft Corporation.
 The unmodified Microsoft-signed x64 redistributable loader is embedded in the Windows executable. It hosts the separately installed Microsoft Edge WebView2 Runtime; Microsoft Edge browser is not required or launched.
 WebView2 license terms: https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License

@@ -2,6 +2,12 @@
 
 Rillboard is an offline whiteboard for Windows and Linux, with optional live teaching on Windows. Write with a pen, sketch diagrams, plot functions, and organize editable boards on your computer. Export drawings as PNG, SVG, or PDF.
 
+## Import a PDF or Word document
+
+Open the menu and choose **Import PDF or Word…**, or drop the file onto the board. Each page becomes a picture you can move, resize and write over. One import places up to 20 pages; a longer PDF asks which pages you want. Word documents must be `.docx`; they keep their text, headings, lists, tables and pictures, but not the exact page layout, so save as PDF first when the layout matters. Documents are read on your computer and never uploaded.
+
+On Linux, boards live in the browser's storage, which holds roughly a dozen imported pages across all boards. Use **Save to file…** to keep larger boards.
+
 ## Install on Windows
 
 1. Download `Rillboard-Windows.zip` from the [latest release](https://github.com/gaffar273/Rillboard/releases/latest) and extract it.

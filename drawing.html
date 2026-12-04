@@ -22,6 +22,7 @@
   <script src="device-storage.js" defer></script>
   <script src="workspace-store.js" defer></script>
   <script src="board-pdf.js" defer></script>
+  <script src="document-import.js" defer></script>
   <script src="app.js" defer></script>
   <script src="plugins.js" defer></script>
 </head>
@@ -184,6 +185,7 @@
       <button data-action="present" data-icon="fit"><span>Present this drawing</span></button>
       <div class="menu-separator"></div>
       <button data-action="open" data-icon="folder"><span>Open…</span><kbd>Ctrl O</kbd></button>
+      <button data-action="import-document" data-icon="image"><span>Import PDF or Word…</span></button>
       <button data-action="save" data-icon="save"><span>Save to file…</span><kbd>Ctrl S</kbd></button>
       <button data-action="export" data-icon="image"><span>Export image…</span><kbd>Ctrl Shift E</kbd></button>
       <div class="menu-separator"></div>
@@ -208,6 +210,7 @@
     <textarea id="text-editor" aria-label="Edit canvas text" spellcheck="false" hidden></textarea>
     <input type="file" id="file-input" accept=".excalidraw,.json,application/json" hidden>
     <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="file" id="document-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
     <div id="toast" role="status" aria-live="polite" hidden></div>
 
     <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" data-action="close-dialog" data-icon="close" aria-label="Close settings"></button></div>
@@ -241,6 +244,8 @@
       <div class="pdf-fields"><label>Paper<select id="pdf-paper"><option>A4</option><option>A3</option><option>Letter</option><option>Legal</option></select></label><label>Orientation<select id="pdf-orientation"><option>Portrait</option><option>Landscape</option></select></label><label>Margins (mm)<input id="pdf-margin" type="number" min="0" max="50" step="any" value="12"></label></div>
       <div id="pdf-preview" aria-label="PDF page preview"></div><div class="pdf-nav"><button class="button" id="pdf-prev" aria-label="Previous page">Previous</button><span id="pdf-count"></span><button class="button" id="pdf-next" aria-label="Next page">Next</button></div>
       <label class="field-label" for="pdf-pages">Pages to export</label><input id="pdf-pages" placeholder="All pages, or 1, 3–5"><div id="pdf-status" role="status"></div><button class="button primary" id="pdf-save">Save PDF</button></dialog>
+    <dialog id="import-dialog" aria-labelledby="import-title"><form id="import-form" method="dialog"><div class="dialog-heading"><h2 id="import-title">Import pages</h2><button type="button" class="icon-button" data-action="close-dialog" aria-label="Close" data-icon="close"></button></div><p id="import-note"></p><div class="import-range"><label>From page<input type="number" id="import-from" min="1" step="1" required></label><label>To page<input type="number" id="import-to" min="1" step="1" required></label></div><div class="dialog-actions"><button type="button" class="button" data-action="close-dialog">Cancel</button><button class="button primary" value="import">Import pages</button></div></form></dialog>
+
     <dialog id="reset-dialog"><div class="dialog-heading"><h2>Start a fresh canvas?</h2><button class="icon-button" data-action="close-dialog" aria-label="Close" data-icon="close"></button></div><p>Your current drawing will be cleared. You can undo this, or save a copy first.</p><div class="reset-actions"><button class="button" data-action="save">Save a copy</button><button class="button primary" data-action="confirm-new">Clear canvas</button></div></dialog>
   </main>
 <dialog id="graph-dialog" aria-labelledby="graph-title"><form id="graph-form">

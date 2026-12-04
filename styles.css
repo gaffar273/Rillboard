@@ -378,3 +378,4 @@ body.dark #workspace:has(#welcome:not([hidden])) #canvas {
 .style-shortcuts button {height:36px}
 .style-shortcuts svg {height:14px;width:14px}
 @media(max-height:700px) {.style-body{row-gap:11px}#style-preview{height:44px}}
+#import-dialog{width:min(420px,calc(100vw - 32px))}#import-note{font-size:13px;line-height:1.5;margin:0 0 16px}.import-range{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}.import-range label{font-size:12px;display:grid;gap:7px}.import-range input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}

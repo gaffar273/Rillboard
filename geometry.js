@@ -190,7 +190,9 @@
     if (type === 'image') {
       if (typeof raw.src !== 'string' || raw.src.length > 16000000 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(raw.src)) return null;
       e.src = raw.src;
+      if(raw.documentPage === true)e.documentPage = true;
     }
+    if(type === 'pencil' && raw.keepInkColor === true)e.keepInkColor = true;
     return e;
   }
   function parseScene(data) {
@@ -202,6 +204,22 @@
     const sourceBg = data.background ?? data.appState?.viewBackgroundColor;
     return { elements, background: COLORS.test(sourceBg) && sourceBg !== 'transparent' ? sourceBg : '#ffffff' };
   }
+  function integrate(sample,a,b) {
+    if(!Number.isFinite(a)||!Number.isFinite(b))return NaN;
+    if(a===b)return 0;
+    let trapezoid=(sample(a)+sample(b))*(b-a)/2, previous=NaN;
+    for(let n=2;n<=256;n*=2){
+      const step=(b-a)/n;
+      let mids=0;
+      for(let j=1;j<n;j+=2)mids+=sample(a+j*step);
+      const refined=trapezoid/2+step*mids, estimate=(4*refined-trapezoid)/3;
+      if(!Number.isFinite(estimate))return NaN;
+      if(n>=8 && Math.abs(estimate-previous)<1e-7*(1+Math.abs(estimate)))return estimate;
+      previous=estimate;
+      trapezoid=refined;
+    }
+    return NaN;
+  }
   // Parse arithmetic into closures; expressions cannot access JavaScript objects.
   function equation(source, variables=['x']) {
     source=source.trim().replace(/^y\s*=\s*/i,'').toLowerCase().replace(/π/g,'pi').replace(/θ/g,'theta').replace(/−/g,'-');
@@ -212,10 +230,35 @@
     const fn={indiax:t=>india.coordinate(t,0),indiay:t=>india.coordinate(t,1),sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,atan2:Math.atan2,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,asinh:Math.asinh,acosh:Math.acosh,atanh:Math.atanh,sqrt:Math.sqrt,cbrt:Math.cbrt,abs:Math.abs,ln:Math.log,log:Math.log10,log2:Math.log2,exp:Math.exp,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign,min:Math.min,max:Math.max,pow:Math.pow,hypot:Math.hypot,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x)};
     // Function names with digits are joined explicitly, without permitting property access.
     for(let j=0;j<tokens.length-1;j++)if(['atan','log'].includes(tokens[j])&&tokens[j+1]==='2')tokens.splice(j,2,tokens[j]+'2');
+    function integral(){
+      if(tokens[i++]!=='(')throw Error('Enter an integral with bounds and a differential.');
+      const variable=tokens[i++];
+      if(!/^[a-z]$/.test(variable)||tokens[i++]!==',')throw Error('Choose a single integration variable.');
+      const lower=compare();
+      if(tokens[i++]!==',')throw Error('Enter both integral bounds.');
+      const upper=compare();
+      if(tokens[i++]!==',')throw Error('Enter the integrand.');
+      const outer=variables;
+      variables=[...outer,variable];
+      const body=compare();
+      variables=outer;
+      if(tokens[i++]!==')')throw Error('Missing closing parenthesis in integral.');
+      return (...args)=>{
+        return integrate(t=>body(...args,t),lower(...args),upper(...args));
+      };
+    }
+    let parsingIntegral=false;
     function atom(){
       const t=tokens[i++];
       if(t==='('){const f=compare();if(tokens[i++]!==')')throw Error('Missing closing parenthesis.');return f;}
-      if(variables.includes(t)){const index=variables.indexOf(t);return (...v)=>v[index];}
+      if(t==='int'){
+        if(parsingIntegral)throw Error('Nested integrals are not supported.');
+        parsingIntegral=true;
+        const evaluate=integral();
+        parsingIntegral=false;
+        return evaluate;
+      }
+      if(variables.includes(t)){const index=variables.lastIndexOf(t);return (...v)=>v[index];}
       if(t==='pi')return ()=>Math.PI;if(t==='e')return ()=>Math.E;
       if(fn[t]||t==='if'){
         if(tokens[i++]!=='(')throw Error('Functions need parentheses.');
@@ -231,13 +274,14 @@
     }
     function power(){let f=atom();if(tokens[i]==='^'){i++;const a=f,b=unary();f=(...v)=>a(...v)**b(...v);}return f;}
     function unary(){if(tokens[i]==='+'){i++;return unary();}if(tokens[i]==='-'){i++;const f=unary();return (...v)=>-f(...v);}return power();}
-    function startsAtom(t){return t==='('||variables.includes(t)||t==='pi'||t==='e'||!!fn[t]||t==='if';}
+    function startsAtom(t){return t==='('||variables.includes(t)||t==='pi'||t==='e'||!!fn[t]||t==='if'||t==='int';}
     function mul(){let f=unary();while(['*','/','%'].includes(tokens[i])||startsAtom(tokens[i])){const op=startsAtom(tokens[i])?'*':tokens[i++],a=f,b=unary();f=op==='*'?(...v)=>a(...v)*b(...v):op==='/'?(...v)=>a(...v)/b(...v):(...v)=>a(...v)%b(...v);}return f;}
     function add(){let f=mul();while(tokens[i]==='+'||tokens[i]==='-'){const op=tokens[i++],a=f,b=mul();f=op==='+'?(...v)=>a(...v)+b(...v):(...v)=>a(...v)-b(...v);}return f;}
     function compare(){let f=add();if(['<','>','<=','>=','==','!='].includes(tokens[i])){const op=tokens[i++],a=f,b=add();f=(...v)=>{const x=a(...v),y=b(...v);return Number(op==='<'?x<y:op==='>'?x>y:op==='<='?x<=y:op==='>='?x>=y:op==='=='?x===y:x!==y);};}return f;}
     const f=compare();if(i!==tokens.length)throw Error('Unexpected input near '+tokens[i]+'.');return f;
   }
-  function graph({expression='',mode='cartesian',xmin=-10,xmax=10,ymin=-10,ymax=10,step=1,tmin=0,tmax=Math.PI*2,x=0,y=0,width=600,height=400,quality=2400,equalScale=false}) {
+  const graphColors=['#1971c2','#e03131','#2f9e44','#9c36b5','#e67700','#0b7285','#c2255c','#495057'];
+  function graph({expression='',mode='cartesian',xmin=-10,xmax=10,ymin=-10,ymax=10,step=1,tmin=0,tmax=Math.PI*2,x=0,y=0,width=600,height=400,quality=2400,equalScale=false,curveColors=graphColors,curveLabels,onCurveError}) {
     if(![xmin,xmax,ymin,ymax,step,x,y,width,height,tmin,tmax].every(Number.isFinite)||xmax<=xmin||ymax<=ymin||step<=0||width<=0||height<=0)throw Error('Enter increasing ranges and positive grid spacing.');
     if([xmin,xmax,ymin,ymax,tmin,tmax].some(v=>Math.abs(v)>1e6)||step<1e-6)throw Error('Use ranges within ±1,000,000 and spacing at least 0.000001.');
     if((xmax-xmin)/step+(ymax-ymin)/step>160)throw Error('Increase spacing: at most 160 grid lines.');
@@ -257,11 +301,11 @@
     label(x+width+12,py(clamp(0,ymin,ymax))-10,'x');label(px(clamp(0,xmin,xmax))+8,y-28,'y');
     const rows=expression.split(/\n/).map(s=>s.trim()).filter(Boolean);
     if(rows.length>8)throw Error('Plot up to eight curves at a time.');
-    const palette=['#1971c2','#e03131','#2f9e44','#9c36b5','#e67700','#0b7285','#c2255c','#495057'];
     const count=clamp(Math.round(quality),600,6000);
     rows.forEach((row,index)=>{
+      const start=items.length;
       try {
-        const color=palette[index];let valid=0;
+        const color=curveColors[index];let valid=0;
         const curve=points=>{if(points.length>1){if(items.length>=1900)throw Error('Too many curve segments. Narrow the range or simplify the equation.');add('pencil',x,y,width,height,{points,stroke:color,strokeWidth:2.5,penStyle:'pen',plotCurve:true});valid++;}};
         // Sample the canonical map at its own vertices to keep small islands.
         const wholeMap = mode==='parametric' && row.toLowerCase().replace(/\s/g,'')==='indiax(t);indiay(t)'
@@ -305,11 +349,82 @@
           }flush();
         }
         if(!valid)throw Error('No visible curve. Adjust the range or expression.');
-        label(x,y-35-(rows.length-1-index)*24,(mode==='cartesian'?'y = ':mode==='polar'?'r = ':'')+row.replace(/^[yr]\s*=\s*/i,''),color);
-      }catch(error){throw Error('Curve '+(index+1)+': '+error.message);}
+        label(x,y-35-(rows.length-1-index)*24,(mode==='cartesian'?'y = ':mode==='polar'?'r = ':'')+(curveLabels?.[index] || row).replace(/^[yr]\s*=\s*/i,''),color);
+      }catch(error){
+        if(!onCurveError)throw Error('Curve '+(index+1)+': '+error.message);
+        items.length=start;
+        onCurveError(index,error.message);
+      }
     });
     const graphId=id();for(const item of items)item.graphId=graphId;
     return items;
+  }
+  // Calculus overlays use the same board coordinates as the sampled curves.
+  function calculus({kind,expression,boundary,a,b,xmin,xmax,ymin,ymax}, frame) {
+    const f=equation(expression), g=boundary?equation(boundary):()=>0;
+    if(!Number.isFinite(a) || kind!=='tangent' && (!Number.isFinite(b)||b<=a))throw Error('Choose a finite, increasing interval.');
+    const color='#087e83', overlay=[], solid=[];
+    const format=n=>String(Number(n.toPrecision(6)));
+    const px=x=>frame.x+(x-xmin)/(xmax-xmin)*frame.w;
+    const py=y=>frame.y+(ymax-y)/(ymax-ymin)*frame.h;
+    const item=(type,x,y,w,h,extra)=>({...frame,id:id(),type,x,y,w,h,stroke:color,fill:'transparent',rough:0,...extra});
+    const line=(x1,y1,x2,y2,extra)=>item('line',x1,y1,x2-x1,y2-y1,extra);
+    let title,formula;
+    if(kind==='tangent'){
+      const h=1e-5*Math.max(1,Math.abs(a)), y=f(a);
+      const left=(y-f(a-h))/h, right=(f(a+h)-y)/h, m=(left+right)/2;
+      if(!Number.isFinite(m)||Math.abs(left-right)>.001*(1+Math.abs(m)))throw Error('A finite tangent could not be resolved at this point.');
+      let start=xmin,end=xmax;
+      if(m!==0){
+        const u=a+(ymin-y)/m,v=a+(ymax-y)/m;
+        start=Math.max(start,Math.min(u,v));end=Math.min(end,Math.max(u,v));
+      }
+      if(start<end && (m!==0 || y>=ymin && y<=ymax))overlay.push(line(px(start),py(y+m*(start-a)),px(end),py(y+m*(end-a)),{strokeWidth:2,dash:'dashed'}));
+      if(a>=xmin&&a<=xmax&&y>=ymin&&y<=ymax)overlay.push(item('ellipse',px(a)-3.5,py(y)-3.5,7,7,{fill:color}));
+      title='Slope ≈ '+format(m);
+      formula='Tangent at ('+format(a)+', '+format(y)+')';
+    }else{
+      const radii=(u,v)=>[Math.max(Math.abs(u),Math.abs(v)), Math.sign(u)===Math.sign(v)?Math.min(Math.abs(u),Math.abs(v)):0];
+      const volume=kind==='volume';
+      const value=integrate(x=>{
+        const u=f(x),v=g(x);
+        if(!volume)return Math.abs(u-v);
+        const [outer,inner]=radii(u,v);
+        return Math.PI*(outer*outer-inner*inner);
+      },a,b);
+      if(!Number.isFinite(value))throw Error('The integral did not converge on this interval. Try a narrower interval.');
+      title=(volume?'Volume ≈ ':'Area ≈ ')+format(value)+(volume?' units³':' units²');
+      formula=(volume?'π ∫ (R² − r²) dx':'∫ |f(x) − g(x)| dx')+'   ['+format(a)+', '+format(b)+']';
+      const start=Math.max(a,xmin),end=Math.min(b,xmax);
+      const stripes=100;
+      if(end>start)for(let j=0;j<stripes;j++){
+        const x=start+(end-start)*(j+.5)/stripes,u=f(x),v=g(x);
+        const lo=Math.max(ymin,Math.min(u,v)),hi=Math.min(ymax,Math.max(u,v));
+        if(hi>lo)overlay.push(line(px(x),py(lo),px(x),py(hi),{opacity:24,strokeWidth:Math.max(.3,(px(end)-px(start))/stripes)}));
+      }
+      if(volume){
+        // Oblique projection of circular cross sections in a fixed 210 × 108 view.
+        const samples=Array.from({length:81},(_,i)=>{
+          const x=a+(b-a)*i/80;
+          return [x,...radii(f(x),g(x))];
+        });
+        if(!samples.flat().every(Number.isFinite))throw Error('The solid has a non-finite cross section.');
+        const radius=Math.max(...samples.map(p=>p[1])),scale=Math.min(182/(b-a+.64*radius),46/(radius||1));
+        function project(x,r,t){return [105+(x-(a+b)/2+.32*r*Math.cos(t))*scale,54+r*Math.sin(t)*scale];}
+        function path(points,outer){
+          solid.push(item('pencil',0,0,210,108,{points,plotCurve:true,strokeWidth:outer?1.4:.8,opacity:outer?95:55}));
+        }
+        for(let surface=1;surface<=2;surface++){
+          if(surface===2 && samples.every(p=>!p[2]))continue;
+          for(let i=0;i<samples.length;i+=8){
+            const p=samples[i];
+            path(Array.from({length:49},(_,j)=>project(p[0],p[surface],j*Math.PI/24)),i===0||i===80);
+          }
+          for(const angle of [-Math.PI/2,0,Math.PI/2,Math.PI])path(samples.map(p=>project(p[0],p[surface],angle)),true);
+        }
+      }
+    }
+    return {overlay,solid,title,formula};
   }
   function roundedRect(b) {
     const r = Math.min(8, b.w / 8, b.h / 8);
@@ -423,7 +538,7 @@
     }
     return `<path transform="translate(${e.x} ${e.y})" d="${path}Z" ${attributes}/>`;
   }
-  function elementSvg(e) {
+  function elementSvg(e,deferImage=false) {
     const b = localBounds(e), stroke = escape(e.stroke), isFill = e.fill && e.fill !== 'transparent';
     const fill = !isFill ? 'none' : e.fillStyle === 'solid' ? escape(e.fill) : `url(#h${e.id})`;
     let defs = isFill && e.fillStyle !== 'solid' ? `<defs><pattern id="h${e.id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0V7" stroke="${escape(e.fill)}" stroke-width="2"/></pattern></defs>` : '';
@@ -475,11 +590,13 @@
       }
     }
     if (e.type === 'text') content = `<text x="${e.x}" y="${e.y}" font-family="${textFamily(e)}" font-weight="${e.bold?'bold':'normal'}" font-style="${e.italic?'italic':'normal'}" text-decoration="${e.underline?'underline':'none'}" font-size="${e.fontSize}" fill="${stroke}" stroke="none" xml:space="preserve">${String(e.text).split('\n').map((line,i)=>`<tspan x="${e.x}" dy="${i?e.fontSize*1.4:e.fontSize*1.12}">${escape(line)}</tspan>`).join('')}</text>`;
-    if (e.type === 'image') content = `<image href="${escape(e.src)}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="none"/>`;
+    if (e.type === 'image') content = `<image${deferImage===true?'':' href="'+escape(e.src)+'"'} x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="none"/>`;
+    if (e.documentPage) content += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="none" stroke="#c9c9ce" stroke-width="1"/>`;
     const dash = e.dash === 'dashed' ? '10 7' : e.dash === 'dotted' ? '1 5' : 'none';
     return `<g transform="rotate(${(e.angle||0)*180/Math.PI} ${b.x+b.w/2} ${b.y+b.h/2})" data-element="${e.id}" stroke="${stroke}" stroke-width="${e.strokeWidth}" stroke-dasharray="${dash}" opacity="${e.opacity/100}" stroke-linecap="round" stroke-linejoin="round">${defs}${content}${outline}</g>`;
   }
   function visibleElement(e, background) {
+    if(e.keepInkColor)return e;
     const hex = /^#([a-f0-9]{6})$/i.exec(background);
     if (!hex) return e;
     const n = parseInt(hex[1], 16), luminance = ((n >> 16) * .2126 + ((n >> 8) & 255) * .7152 + (n & 255) * .0722);
@@ -491,5 +608,5 @@
     const w = Math.max(64,b.w+pad*2), h = Math.max(64,b.h+pad*2);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="${b.x-pad} ${b.y-pad} ${w} ${h}"><title>Drawing</title>${includeBackground?`<rect x="${b.x-pad}" y="${b.y-pad}" width="${w}" height="${h}" fill="${escape(background)}"/>`:''}${elements.map(e=>elementSvg(visibleElement(e, background))).join('')}</svg>`;
   }
-  return { eraseStroke, textFont, shapes, pressureRadius, equation, graph, TYPES, num, id, escape, clamp, bounds, localBounds, rotate, lassoContains, union, segmentDistance, hit, resize, sanitizeElement, parseScene, visibleElement, elementSvg, svgDocument };
+  return { eraseStroke, textFont, shapes, pressureRadius, equation, graph, calculus, graphColors, TYPES, num, id, escape, clamp, bounds, localBounds, rotate, lassoContains, union, segmentDistance, hit, resize, sanitizeElement, parseScene, visibleElement, elementSvg, svgDocument };
 });

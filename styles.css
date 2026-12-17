@@ -21,11 +21,6 @@
 @media(max-width:370px){.board-switcher{max-width:105px}.top-right .button{font-size:11px;padding:0 7px}}
 
 #pen-style {width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:inherit}
-#graph-dialog {max-width:560px;width:calc(100vw - 40px)}
-#graph-dialog p {font-size:13px;line-height:1.5;margin:12px 0}
-#graph-dialog input {padding:8px;width:100%;box-sizing:border-box;border:1px solid #aaa;border-radius:6px}
-.graph-ranges {display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#graph-error {color:#c92a2a}
 #canvas[data-tool="lasso"] {cursor:crosshair}
 
 @media(min-width:851px) and (max-width:1250px){.toolbar{top:70px}.tool-hint{top:128px}.properties{top:150px}.tools-note{top:145px}}
@@ -35,13 +30,6 @@
 #pen-style{border:0;padding:0;background:none}
 .pen-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;padding:7px 1px;border:1px solid transparent;border-radius:7px;color:var(--text)}
 .pen-choice svg{width:25px;height:30px}.pen-choice span{font-size:9px}.pen-choice:hover{background:var(--subtle)}.pen-choice.active{color:var(--purple);background:var(--selected);border-color:var(--purple)}
-#graph-dialog{width:min(940px,calc(100vw - 32px));max-width:940px;max-height:calc(100dvh - 36px);overflow:auto;padding:24px}
-.graph-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.graph-heading h2{margin:0;font-size:23px}.graph-heading p{color:var(--muted)}
-.graph-studio-layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(250px,1fr);gap:24px;margin-top:12px}.graph-controls>label,.graph-ranges label{display:grid;gap:5px;font-size:12px}
-#graph-dialog input,#graph-dialog select,#graph-dialog textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;box-sizing:border-box;font:13px 'Segoe UI',sans-serif}
-#graph-expression-label{margin-top:12px}#graph-dialog textarea{margin-top:6px;resize:vertical;font-family:Consolas,monospace;min-height:90px}.graph-examples{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.graph-examples .button{font-size:11px;padding:5px 9px;height:auto}
-#graph-dialog details{margin-top:14px;font-size:12px}#graph-dialog summary{cursor:pointer;color:var(--purple)}#graph-parameter{margin-top:12px}#graph-parameter[hidden]{display:none}
-#graph-preview{min-height:230px;display:grid;place-items:center;background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:8px;color:#555}#graph-preview svg{width:100%;max-height:320px}#graph-preview-button{margin-top:10px}.graph-preview-panel>p{color:var(--muted)}.graph-paper-card{margin-top:20px;padding:16px;border-radius:10px;background:var(--subtle);font-size:14px}
 #canvas[data-tool="graphpaper"],#canvas.shape-tool{cursor:crosshair}
 .toolbar .shapes-trigger{width:auto;min-width:48px;padding:0 7px;font-size:12px;font-weight:600}
 #shapes-dialog{width:min(580px,calc(100vw - 24px));max-width:580px;max-height:calc(100dvh - 32px);overflow:auto}
@@ -52,10 +40,8 @@
 .shape-choice svg{width:42px;height:33px}
 .shape-choice:hover,.shape-choice[aria-pressed="true"]{background:var(--subtle);border-color:var(--purple)}
 .shape-choice:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
-@media(max-width:720px){.graph-studio-layout{grid-template-columns:1fr}#graph-dialog{padding:18px}.graph-preview-panel{order:2}}
 @media(min-width:851px) and (max-width:1350px){.toolbar{top:70px}.tool-hint{top:128px}.properties{top:150px}.tools-note{top:145px}}
 
-#graph-dialog .graph-equal{display:flex;align-items:center;gap:8px;margin-top:14px}#graph-dialog .graph-equal input{width:auto}
 
 @font-face {
   font-family: "Geist";
@@ -255,6 +241,15 @@ body.dark #workspace:has(#welcome:not([hidden])) #canvas {
 @media(max-width:960px){.top-left{top:10px;gap:6px}.top-right{top:10px}.top-left .save-state{display:none}.toolbar{top:65px}.board-switcher{max-width:150px}.tool-hint{top:114px}.app-wordmark{font-size:20px}}
 
 .top-right #teacher-toggle{position:static}
+@media(max-width:900px) {
+  #workspace:has(#desktop-mode:not([hidden])) .app-wordmark { display:none }
+}
+@media(max-width:670px) {
+  #workspace:has(#desktop-mode:not([hidden])) .board-switcher { max-width:100px }
+  #workspace:has(#desktop-mode:not([hidden])) .top-right { gap:4px;right:8px }
+  #workspace:has(#desktop-mode:not([hidden])) .top-left { left:8px }
+  #workspace:has(#desktop-mode:not([hidden])) .top-right button { padding:0 6px }
+}
 
 .properties-open:has(#canvas[data-tool=eraser]) #tool-hint{visibility:hidden}
 #eraser-options fieldset{min-width:0;margin:0;padding:0;border:0}
@@ -379,3 +374,112 @@ body.dark #workspace:has(#welcome:not([hidden])) #canvas {
 .style-shortcuts svg {height:14px;width:14px}
 @media(max-height:700px) {.style-body{row-gap:11px}#style-preview{height:44px}}
 #import-dialog{width:min(420px,calc(100vw - 32px))}#import-note{font-size:13px;line-height:1.5;margin:0 0 16px}.import-range{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}.import-range label{font-size:12px;display:grid;gap:7px}.import-range input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+
+/* The editor and plot scroll independently so insertion stays within reach. */
+#graph-dialog {
+  width: min(1140px, calc(100vw - 36px));
+  max-width: none;
+  height: min(710px, calc(100dvh - 40px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-family: var(--ui-font);
+}
+/* MathLive appends the keyboard after the form. Anchor it to the dialog viewport. */
+#graph-dialog > .ML__keyboard {position:absolute; inset:0}
+#graph-form {height:calc(100% - var(--graph-keyboard-height, 0px)); display:grid; grid-template-rows:auto minmax(0,1fr) auto}
+.graph-heading, .graph-footer {display:flex; align-items:center; gap:12px; padding:12px 18px}
+.graph-heading {border-bottom:1px solid var(--line)}
+.graph-mark {display:grid; place-items:center; width:33px; height:33px; background:var(--selected); color:var(--accent); border-radius:9px; font:italic 27px/1 Georgia,serif}
+.graph-heading h2 {margin:0; font:620 20px/1.2 var(--ui-font); letter-spacing:-.04em}
+.graph-heading .icon-button {margin-left:auto}
+.graph-studio-layout {display:grid; grid-template-columns:minmax(265px,31%) minmax(0,1fr); min-height:0}
+.graph-controls {min-width:0; overflow:auto; padding:20px; border-right:1px solid var(--line); scrollbar-width:thin}
+.graph-controls h3, .graph-field {font:600 13px/1.4 var(--ui-font)}
+.graph-controls h3 {margin:21px 0 9px}
+.graph-field, .graph-ranges label {display:grid; gap:7px}
+.graph-controls select, .graph-ranges input {
+  width:100%; min-width:0; padding:8px 9px; color:var(--text); background:var(--panel);
+  border:1px solid var(--line); border-radius:7px; font:400 13px var(--ui-font);
+}
+#graph-rows {display:grid; gap:7px}
+.graph-row {
+  display:grid; grid-template-columns:26px minmax(0,1fr) 26px; align-items:center; gap:6px;
+  padding:7px; border:1px solid var(--line); border-radius:9px; background:var(--panel);
+}
+.graph-row:focus-within {border-color:var(--curve); box-shadow:0 0 0 1px var(--curve)}
+.graph-row math-field {display:block; width:100%; min-width:0; padding:1px 0; border:0; outline:0; color:var(--text); background:transparent; font-size:21px; --caret-color:var(--accent)}
+.graph-row math-field::part(menu-toggle) {display:none}
+.graph-row math-field::part(virtual-keyboard-toggle) {opacity:.65}
+.graph-keys {display:flex; flex-wrap:wrap; margin-top:8px; gap:4px}
+.graph-keys button {min-width:32px; height:30px; padding:0 6px; border:1px solid var(--line); border-radius:6px; background:var(--chrome); font:17px Cambria, Georgia, serif}
+.graph-keys button:hover {border-color:var(--purple)}
+.graph-row button {display:grid; place-items:center; width:26px; height:28px; padding:0; border-radius:5px}
+.graph-row button svg {width:14px; height:14px}
+.graph-toggle::before {content:""; width:13px; height:13px; border:2px solid var(--curve); border-radius:50%; background:var(--curve)}
+.graph-toggle[aria-pressed=false]::before {background:transparent}
+.graph-remove {color:var(--muted)}
+.graph-row-error {grid-column:1/-1; font:12px/1.4 var(--ui-font); color:var(--graph-warning)}
+.graph-row-error:empty, #graph-error:empty {display:none}
+#graph-dialog {--graph-warning:#a13124}
+.dark #graph-dialog {--graph-warning:#ffab9f}
+#graph-add {display:inline-flex; align-items:center; gap:6px; margin-top:8px; border-radius:6px; padding:6px 4px; color:var(--accent); font-size:13px; font-weight:550}
+#graph-add svg {width:15px; height:15px}
+#graph-examples {display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px}
+#graph-examples button {padding:5px 10px; background:var(--subtle); border:1px solid var(--line); border-radius:20px; font:500 12px var(--ui-font)}
+#graph-examples button:hover {border-color:var(--purple)}
+.graph-controls details {border-top:1px solid var(--line); font:12px/1.55 var(--ui-font)}
+.graph-controls summary {padding:12px 0; cursor:pointer; font-weight:550}
+.graph-controls details p {margin:0 0 10px; color:var(--muted)}
+.graph-ranges {display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; margin-bottom:10px}
+.graph-equal {display:flex; align-items:center; gap:6px; margin:10px 0 14px}
+.graph-plot {position:relative; min-width:0; min-height:0; background:#fcfdff}
+#graph-preview, #graph-preview svg {display:block; width:100%; height:100%}
+.graph-zoom {position:absolute; right:14px; top:14px; display:grid; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--panel); box-shadow:var(--shadow)}
+.graph-zoom button {display:grid; place-items:center; width:32px; height:32px; border-radius:6px}
+.graph-zoom svg {width:16px; height:16px}
+.graph-footer {justify-content:space-between; border-top:1px solid var(--line)}
+#graph-error {font:12px/1.4 var(--ui-font); color:var(--graph-warning); margin-left:auto}
+@media(max-width:690px) {
+  #graph-dialog {width:calc(100vw - 12px); height:calc(100dvh - 14px); border-radius:12px}
+  .graph-studio-layout {grid-template-columns:1fr; grid-template-rows:42% minmax(0,1fr)}
+  .graph-plot {grid-row:1; border-bottom:1px solid var(--line)}
+  .graph-controls {grid-row:2; padding:14px; border:0}
+  .graph-heading, .graph-footer {padding:7px 11px}
+  .graph-footer {flex-wrap:wrap; gap:6px}
+  #graph-error {order:-1; width:100%}
+}
+
+#graph-calculus {margin-bottom:16px}
+#calculus-fields {display:grid; gap:8px; margin:10px 0}
+#calculus-fields .button {justify-self:start; height:29px}
+#calculus-result {position:absolute; left:12px; bottom:12px; padding:10px 14px; display:grid; gap:3px; max-width:calc(100% - 24px); border:1px solid var(--line); border-radius:10px; background:var(--panel); box-shadow:var(--shadow)}
+#calculus-result strong {font:600 15px var(--ui-font)}
+#calculus-result span {font:14px Cambria,serif; color:var(--muted)}
+#calculus-solid:empty {display:none}
+#calculus-solid svg {display:block; width:155px; height:76px}
+.graph-tabs {display:flex; margin-left:12px; padding:3px; gap:3px; background:var(--subtle); border-radius:9px}
+.graph-tabs button {padding:5px 12px; border-radius:7px; font:550 12px var(--ui-font)}
+.graph-tabs [aria-pressed=true] {background:var(--panel); box-shadow:0 1px 4px #17233b22; color:var(--accent)}
+#symbolic-panel {grid-row:2 / -1; display:grid; grid-template-columns: minmax(270px,42%) 1fr; overflow:auto}
+.symbolic-editor,.symbolic-answer {padding:24px; min-width:0}
+.symbolic-editor {border-right:1px solid var(--line); display:flex; flex-direction:column; gap:16px}
+#symbolic-panel h3 {font:600 17px var(--ui-font); letter-spacing:-.03em; margin:0}
+#symbolic-panel select,#symbolic-panel input,#symbolic-input {min-width:0; width:100%; padding:7px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--text)}
+#symbolic-input {font-size:22px}
+.symbolic-answer {background:var(--chrome); display:flex; flex-direction:column; align-items:flex-start; gap:16px}
+#symbolic-output {display:block; max-width:100%; border:0; background:transparent; color:var(--text); font-size:clamp(22px,3vw,38px); overflow-x:auto}
+.symbolic-actions {display:flex; gap:8px; flex-wrap:wrap}
+#symbolic-status {font:13px/1.5 var(--ui-font); color:var(--muted)}
+@media(max-width:690px) {
+  .graph-tabs {margin-left:0}.graph-tabs button {padding:5px 7px}
+  #symbolic-panel {grid-template-columns:1fr; align-content:start}
+  .symbolic-editor,.symbolic-answer {padding:15px}
+  #calculus-solid svg {width:100px;height:48px}
+}
+
+.symbolic-tip {margin:0; color:var(--muted); font:12px/1.5 var(--ui-font)}

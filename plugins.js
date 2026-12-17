@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const key = 'rillboard-plugin-teaching';
+  const connectorName = 'rillboard-teacher';
   const storage = window.DrawingStorage;
   const host = window.chrome?.webview;
   const button = document.querySelector('#plugin-toggle');
@@ -50,7 +51,7 @@
     error.textContent = '';
     try {
       if (enable) {
-        for (const file of ['teacher-core.js','teacher-store.js','teacher.js']) await loadScript(file);
+        for (const file of ['teacher-core.js','teacher-store.js','teacher-classroom.js','teacher.js']) await loadScript(file);
         stylesheet = document.createElement('link');
         stylesheet.rel = 'stylesheet';
         stylesheet.href = 'teacher.css';
@@ -76,7 +77,8 @@
       error.textContent = failure.message;
     } finally {
       state.textContent = removeTeaching ? 'Added to Rillboard' : 'Available to add';
-      button.textContent = removeTeaching ? 'Remove plugin' : 'Add plugin';
+      button.textContent = removeTeaching ? 'Remove plugin' : 'Add teaching';
+      for (const row of document.querySelectorAll('[data-teaching-setting]')) row.hidden = !removeTeaching;
       button.disabled = false;
     }
   }
@@ -88,10 +90,10 @@
   function updateGuide() {
     const path = host.hostObjects.sync.drawingStorage.ConnectorPath();
     const arg = "'" + path.replaceAll("'", "''") + "'";
-    const config = JSON.stringify({mcpServers:{'elixdraw-teacher':{command:'node',args:[path]}}}, null, 2);
+    const config = JSON.stringify({mcpServers:{[connectorName]:{command:'node',args:[path]}}}, null, 2);
     const guides = {
-      codex: ['Run this in PowerShell with the Codex CLI installed.', 'codex mcp add elixdraw-teacher -- node ' + arg],
-      gemini: ['Run this in PowerShell with Gemini CLI installed. Open Gemini CLI in a trusted folder and check /mcp.', 'gemini mcp add --scope user elixdraw-teacher node ' + arg],
+      codex: ['Run this in PowerShell with the Codex CLI installed.', `codex mcp add ${connectorName} -- node ${arg}`],
+      gemini: ['Run this in PowerShell with Gemini CLI installed. Open Gemini CLI in a trusted folder and check /mcp.', `gemini mcp add --scope user ${connectorName} node ${arg}`],
       claude: ['In Claude Desktop, open Settings → Developer → Edit Config. Merge this server entry into your configuration, save and restart Claude.', config],
       other: ['In your client’s local MCP settings, add a stdio server using this command and argument.', config]
     };
@@ -102,7 +104,7 @@
   }
   client.onchange = () => { storage.setItem('teaching-client', client.value); updateGuide(); };
   function openGuide() {
-    client.value = storage.getItem('teaching-client') || 'codex';
+    client.value = storage.getItem('teaching-client') || 'other';
     updateGuide();
     guide.showModal();
   }

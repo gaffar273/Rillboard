@@ -64,11 +64,14 @@ test('the readers ship with every edition', () => {
   for (const file of vendor) {
     assert.ok(fs.statSync(path.join(root, file)).size > 100000, file);
     assert.ok(read('document-import.js').includes(`'${file}'`), file + ' is loaded by the importer');
-    assert.ok(read('windows/Desktop.cs').includes(`"${file}"`), file + ' is unpacked on Windows');
-    assert.ok(read('windows/build.ps1').includes(`'${file}'`), file + ' is embedded on Windows');
   }
-  assert.ok(read('windows/Desktop.cs').includes('"document-import.js"'));
+  const desktop = read('windows/Desktop.cs');
+  assert.ok(desktop.includes('GetManifestResourceNames()'));
+  assert.ok(desktop.includes('resource.StartsWith("Assets."'));
+  assert.match(read('windows/build.ps1'), /Join-Path \$appRoot 'vendor'\) -File -Recurse/);
   assert.ok(read('windows/build.ps1').includes("'document-import.js'"));
-  assert.match(read('linux/package.cjs'), /'document-import\.js', 'vendor'/);
-  assert.match(read('drawing.html'), /<script src="document-import\.js" defer><\/script>\s*<script src="app\.js" defer>/);
+  assert.match(read('linux/package.cjs'), /'document-import\.js'[^\n]*'vendor'/);
+  const drawing = read('drawing.html');
+  assert.ok(drawing.includes('<script src="document-import.js" defer></script>'));
+  assert.ok(drawing.indexOf('src="document-import.js"') < drawing.indexOf('src="app.js"'));
 });

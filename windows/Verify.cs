@@ -57,7 +57,7 @@ static class DesktopCheck {
         }));
         type.GetField("OpenDialog", Private).SetValue(form, new Func<OpenFileDialog, DialogResult>(delegate(OpenFileDialog dialog) {
             if (cancelOpen) return DialogResult.Cancel;
-            dialog.FileName = Path.Combine(folder, "Untitled.excalidraw");
+            dialog.FileName = Path.Combine(folder, dialog.Filter.Contains("*.pptx") ? "Selected pages.pdf" : "Untitled.excalidraw");
             return DialogResult.OK;
         }));
         timer = new Timer { Interval = 300 };
@@ -365,9 +365,46 @@ static class DesktopCheck {
                 });
             } else if(stage==14){
                 if(!File.Exists(Path.Combine(folder,"Selected pages.pdf")))return;
+                cancelOpen=false;
                 passed.Add("Brush split and undo, text formatting, A4 PDF and selected-page export");
-                stage=15;
-                Script("document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelector('[data-tool=eraser]').click();true", delegate {});
+                stage=23;
+                Script("document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.preImportCount=TeachingBoard.read().elements.length;document.querySelector('#main-menu [data-action=import-document]').click();true", delegate {});
+            } else if(stage==23){
+                Script(@"(()=>{
+                    if(document.querySelector('#document-import-dialog').open)return 'waiting';
+                    const scene=TeachingBoard.read(), pages=scene.elements.slice(window.preImportCount);
+                    if(pages.length!==2 || pages.some(el=>!el.documentPage || !el.src.startsWith('data:image/jpeg;base64,')))return 'missing PDF pages';
+                    const prior=Board.union(scene.elements.slice(0,window.preImportCount));
+                    if(pages[0].y<=prior.y+prior.h || pages[1].y<=pages[0].y+pages[0].h)return 'overlap';
+                    if(document.querySelector('#canvas').dataset.tool!=='pencil')return 'pen inactive';
+                    document.querySelector('#undo-button').click();
+                    if(TeachingBoard.read().elements.length!==window.preImportCount)return 'undo';
+                    const bitmap=document.createElement('canvas');
+                    bitmap.width=2400;bitmap.height=600;
+                    bitmap.toBlob(blob=>{
+                        const data=new DataTransfer();
+                        data.items.add(new File([blob],'picture.png',{type:'image/png'}));
+                        document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+                    });
+                    return 'ok';})()",delegate(string result){
+                        if(result=="\"waiting\"")return;
+                        if(result!="\"ok\"")throw new Exception("Document import: "+result);
+                        stage=24;
+                    });
+            } else if(stage==24){
+                Script(@"(()=>{
+                    const {elements,view}=TeachingBoard.read();
+                    if(elements.length===window.preImportCount)return 'waiting';
+                    const image=elements[elements.length-1];
+                    if(image.type!=='image'||Math.abs(image.w/image.h-4)>.001||image.w*view.zoom>innerWidth*.81)return 'image fit';
+                    document.querySelector('#undo-button').click();
+                    document.querySelector('[data-tool=eraser]').click();
+                    return 'ok';})()",delegate(string result){
+                        if(result=="\"waiting\"")return;
+                        if(result!="\"ok\"")throw new Exception("Pasted picture: "+result);
+                        passed.Add("Imported two PDF pages below existing work, undid the import, and fitted a wide clipboard image");
+                        stage=15;
+                    });
             } else if(stage==15){
                 Capture("eraser-panel.png", "Captured the eraser panel in Windows WebView2", delegate { stage=16; });
             } else if(stage==16){

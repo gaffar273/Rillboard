@@ -209,14 +209,17 @@ static class DesktopCheck {
                     document.querySelector('#redo-button').click();check(window.TeachingBoard.read().elements.at(-1).type==='graphpaper','paper redo failed');
                     window.TeachingBoard.create('Untitled');
                     document.querySelector('[data-action=graph]').click();
-                    const mode=document.querySelector('#graph-mode'),expr=document.querySelector('#graph-expression');
-                    for(const [m,value] of [['implicit','x^2+y^2=25'],['parametric','5*cos(t); 3*sin(t)'],['polar','5*cos(3*theta)'],['cartesian','sin(x)\ncos(x)']]){
-                      mode.value=m;mode.dispatchEvent(new Event('change'));expr.value=value;document.querySelector('#graph-preview-button').click();
-                      check(!document.querySelector('#graph-error').textContent,'graph mode '+m+' failed');check(!!document.querySelector('#graph-preview svg'),'preview missing for '+m);
+                    const mode=document.querySelector('#graph-mode');
+                    for(const m of ['implicit','parametric','polar','cartesian']){
+                      mode.value=m;mode.dispatchEvent(new Event('change'));
+                      document.querySelector('[data-graph-example]').click();
+                      check(!document.querySelector('#graph-insert').disabled,'graph mode '+m+' failed');
+                      check(!!document.querySelector('#graph-preview [data-element]'),'live curve missing for '+m);
                     }
+                    const rows=document.querySelectorAll('#graph-rows math-field');
+                    check(rows.length===2 && GraphMath.read(rows[0].value)==='sin(x)' && GraphMath.read(rows[1].value)==='cos(x)','Waves expression rows missing');
 
                     check(document.querySelector('#graph-dialog').open,'public graph dialog missing');
-                    document.querySelector('#graph-expression').value='sin(x)\ncos(x)';
                     document.querySelector('#graph-form').requestSubmit();
                     check(!document.querySelector('#graph-dialog').open,'graph insertion failed: '+document.querySelector('#graph-error').textContent);
                     check(window.TeachingBoard.read().elements.some(e=>e.type==='pencil'),'graph curve missing');

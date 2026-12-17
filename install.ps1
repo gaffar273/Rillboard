@@ -47,7 +47,7 @@ try {
         $shortcut.TargetPath = $destinationExe
         $shortcut.WorkingDirectory = $InstallDirectory
         $shortcut.IconLocation = $destinationExe + ',0'
-        $shortcut.Description = 'Independent whiteboard with optional ChatGPT teaching'
+        $shortcut.Description = 'Independent whiteboard with optional live teaching'
         $shortcut.Save()
         $previousShortcut = Join-Path $folder 'Elixdraw Whiteboard.lnk'
         if ((Test-Path -LiteralPath $previousShortcut) -and ($shell.CreateShortcut($previousShortcut).TargetPath -eq $previousExe)) { Remove-Item -LiteralPath $previousShortcut }

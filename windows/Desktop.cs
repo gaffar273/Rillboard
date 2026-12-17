@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Rillboard")]
 [assembly: AssemblyProduct("Rillboard")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 
 // Minimal interop for Microsoft's documented, stable WebView2 COM interfaces.
 // Unused methods retain their ABI slots; they are never invoked.
@@ -91,7 +91,7 @@ public sealed class DrawingStorage : IDrawingStorage {
         return Path.Combine(Path.GetDirectoryName(folder), "GPT Teaching", "server.cjs");
     }
     string FileFor(string key) {
-        if (key == null || key.Length > 300 || !(key == "rillboard-plugin-teaching" || key == "teaching-client" || key == "teaching-writing" || key == "local-excalidraw-v1" || key == "local-excalidraw-workspace-v1" || key.StartsWith("local-excalidraw-workspace-v1:") || key.StartsWith("elixdraw-teaching-session-v2:") || key.StartsWith("elixdraw-before-scroll:"))) throw new ArgumentException("Invalid drawing storage key.");
+        if (key == null || key.Length > 300 || !(key == "rillboard-plugin-teaching" || key == "teaching-client" || key == "teaching-writing" || key == "local-excalidraw-v1" || key == "local-excalidraw-workspace-v1" || key.StartsWith("local-excalidraw-workspace-v1:") || key.StartsWith("elixdraw-teaching-session-v2:") || key.StartsWith("elixdraw-before-scroll:") || key.StartsWith("teacher-crop:") || key.StartsWith("teacher-usage:"))) throw new ArgumentException("Invalid drawing storage key.");
         using (var hash = System.Security.Cryptography.SHA256.Create()) {
             return Path.Combine(folder, BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-", "") + ".json");
         }
@@ -185,6 +185,12 @@ sealed class DrawingWindow : Form {
     ScriptDone closeDone;
     NavigationDone navigationDone;
     bool canClose, closing;
+    DesktopInk desktopInk;
+    bool desktopActive;
+    [DllImport("shlwapi.dll")]
+    [return: MarshalAs(UnmanagedType.Interface)]
+    static extern System.Runtime.InteropServices.ComTypes.IStream SHCreateMemStream(IntPtr bytes, uint length);
+    ICaptureDone projectionCapture;
     Timer closeTimer;
     string appUri;
     Timer teacherTimer;
@@ -210,11 +216,88 @@ sealed class DrawingWindow : Form {
         SaveDialog = delegate(SaveFileDialog dialog) { return dialog.ShowDialog(this); };
         OpenDialog = delegate(OpenFileDialog dialog) { return dialog.ShowDialog(this); };
         Shown += delegate { InitializeCanvas(); };
-        Resize += delegate { ResizeCanvas(); };
+        Resize += delegate {
+            if (WindowState == FormWindowState.Minimized) return;
+            if (desktopActive) LeaveDesktop();
+            ResizeCanvas();
+        };
         Move += delegate { if (controller != null) controller.NotifyParentPosition(); };
         Activated += delegate { if (controller != null) controller.MoveFocus(0); };
         FormClosing += BeforeClose;
-        FormClosed += delegate { if (teacherTimer != null) teacherTimer.Stop(); if (controller != null) controller.Close(); };
+        FormClosed += delegate {
+            if (desktopInk != null) desktopInk.Close();
+            if (teacherTimer != null) teacherTimer.Stop();
+            if (controller != null) controller.Close();
+        };
+    }
+    void EnterDesktop() {
+        if (desktopActive || closing || projectionCapture != null) return;
+        if (Screen.AllScreens.Length == 1) { OpenDesktop(null); return; }
+        CaptureBoardForProjection();
+    }
+    void CaptureBoardForProjection() {
+        // Freeze just the board while its WebView is still visible. No desktop
+        // pixels or files are read here, and no display is shared on entry.
+        var stream = SHCreateMemStream(IntPtr.Zero, 0);
+        if (stream == null) { OpenDesktop(null); return; }
+        projectionCapture = new TeacherCapture { Callback = delegate(int status) {
+            Bitmap board = null;
+            try {
+                Marshal.ThrowExceptionForHR(status);
+                System.Runtime.InteropServices.ComTypes.STATSTG info;
+                stream.Stat(out info, 1);
+                byte[] bytes = new byte[checked((int)info.cbSize)];
+                stream.Seek(0, 0, IntPtr.Zero);
+                stream.Read(bytes, bytes.Length, IntPtr.Zero);
+                using (var input = new MemoryStream(bytes))
+                using (var image = Image.FromStream(input)) board = new Bitmap(image);
+            } catch (Exception) { /* Desktop ink is still available without projection. */ }
+            finally { Marshal.ReleaseComObject(stream); projectionCapture = null; }
+            if (closing) { if (board != null) board.Dispose(); }
+            else BeginInvoke(new Action(delegate { OpenDesktop(board); }));
+        }};
+        if (webview.CapturePreview(0, stream, projectionCapture) < 0) {
+            Marshal.ReleaseComObject(stream);
+            projectionCapture = null;
+            OpenDesktop(null);
+        }
+    }
+    void OpenDesktop(Bitmap board) {
+        if (closing || desktopActive) { if (board != null) board.Dispose(); return; }
+        try {
+            var screen = Screen.FromControl(this);
+            if (desktopInk == null) desktopInk = new DesktopInk(dataFolder, LeaveDesktop, AddFromDesktop);
+            WindowState = FormWindowState.Minimized;
+            desktopActive = true;
+            desktopInk.Show(screen, board);
+        } catch (Exception error) {
+            if (!desktopActive && board != null) board.Dispose();
+            LeaveDesktop();
+            webview.PostJson(json.Serialize(new { type = "desktop-mode-error", error = "Could not open desktop mode. " + error.Message }));
+        }
+    }
+    void AddFromDesktop(object result) {
+        string source;
+        if (!desktopActive || closing || webview.GetSource(out source) < 0 ||
+            !String.Equals(source, appUri, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Return to the board before trying again.");
+        string message = json.Serialize(result);
+        LeaveDesktop();
+        Marshal.ThrowExceptionForHR(webview.PostJson(message));
+    }
+    void LeaveDesktop() {
+        if (!desktopActive) return;
+        desktopActive = false;
+        desktopInk.Hide();
+        if (!closing && WindowState == FormWindowState.Minimized) {
+            ShowWindow(Handle, 9);
+            SetForegroundWindow(Handle);
+        }
+    }
+    protected override void WndProc(ref Message m) {
+        // Return to the board if a monitor is disconnected or its resolution changes.
+        if (m.Msg == 0x007E && desktopActive) BeginInvoke(new Action(LeaveDesktop));
+        base.WndProc(ref m);
     }
     void Fail(Exception error) {
         loading.Visible = true;
@@ -226,7 +309,9 @@ sealed class DrawingWindow : Form {
             string content = Path.Combine(dataFolder, "Application");
             Directory.CreateDirectory(content);
             Assembly assembly = Assembly.GetExecutingAssembly();
-            foreach (string name in new[] { "index.html", "styles.css", "india-boundary.js", "perfect-freehand.js", "shapes.js", "geometry.js", "device-storage.js", "workspace-store.js", "board-pdf.js", "document-import.js", "app.js", "plugins.js", "teacher.css", "teacher-core.js", "teacher-store.js", "teacher.js", "icon.svg", "fonts/geist.woff2", "fonts/instrument-serif-italic.woff2", "vendor/pdf.min.js", "vendor/pdf.worker.min.js", "vendor/mammoth.browser.min.js", "WebView2Loader.dll" }) {
+            foreach (string resource in assembly.GetManifestResourceNames()) {
+                if (!resource.StartsWith("Assets.", StringComparison.Ordinal)) continue;
+                string name = resource.Substring("Assets.".Length);
                 using (Stream source = assembly.GetManifestResourceStream("Assets." + name))
                 using (var memory = new MemoryStream()) {
                     source.CopyTo(memory);
@@ -344,14 +429,14 @@ sealed class DrawingWindow : Form {
                 if (method != "teacher_read" && method != "teacher_start" && method != "teacher_step" && method != "teacher_control" && method != "teacher_snapshot") { TeacherError(id, "Unknown teacher tool."); return; }
                 teacherBusy = true;
                 if (method == "teacher_start") { ShowWindow(Handle, 9); SetForegroundWindow(Handle); }
-                webview.PostJson(json.Serialize(new { type = "teacher-activity", method = method, origin = request.ContainsKey("origin") ? request["origin"] : null }));
                 {
                     teacherDone = new ScriptDone { Callback = delegate(int status, string value) {
                         if (status < 0) TeacherError(id, "The canvas could not run the command.");
                         else if (method == "teacher_snapshot" && value != "null") {
                             try {
                                 var result = json.Deserialize<Dictionary<string, object>>(value);
-                                if (result.ContainsKey("ok") && Convert.ToBoolean(result["ok"])) CaptureTeacher(id);
+                                var payload = result.ContainsKey("result") ? result["result"] as Dictionary<string,object> : null;
+                                if (payload != null && payload.ContainsKey("capture")) CaptureTeacher(id);
                                 else TeacherReply(id, value);
                             } catch (Exception ex) { TeacherError(id, ex.Message); }
                         }
@@ -399,10 +484,54 @@ sealed class DrawingWindow : Form {
             if(File.Exists(target))File.Replace(temporary,target,null);else File.Move(temporary,target);
         } finally {if(File.Exists(temporary))File.Delete(temporary);}
     }
+    System.Threading.CancellationTokenSource documentImport;
+    string importId;
+    async void ImportDocument(string id, int remaining) {
+        if (documentImport != null) {
+            webview.PostJson(json.Serialize(new { type = "document-result", id, error = "Another import is finishing. Try again in a moment." }));
+            return;
+        }
+        var job = new System.Threading.CancellationTokenSource();
+        documentImport = job;
+        importId = id;
+        object result = new { type = "document-result", id };
+        try {
+            using (var dialog = new OpenFileDialog()) {
+                dialog.Title = "Import pages onto the whiteboard";
+                dialog.Filter = "PDF and PowerPoint files|*.pdf;*.ppt;*.pptx|PDF documents|*.pdf|PowerPoint presentations|*.ppt;*.pptx";
+                if (OpenDialog(dialog) != DialogResult.OK) return;
+                var progress = new Progress<Tuple<int,int>>(p => {
+                    if (!IsDisposed && documentImport == job && !job.IsCancellationRequested)
+                        webview.PostJson(json.Serialize(new { type = "document-progress", id, page = p.Item1, count = p.Item2 }));
+                });
+                var importer = new DocumentImporter(remaining, job.Token,
+                    (page, count) => ((IProgress<Tuple<int,int>>)progress).Report(Tuple.Create(page, count)));
+                var pages = await importer.Read(dialog.FileName);
+                if (!job.IsCancellationRequested) result = new { type = "document-result", id, pages };
+            }
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            result = new { type = "document-result", id, error = "Could not import the document. " + ex.Message };
+        } finally {
+            documentImport = null;
+            importId = null;
+            job.Dispose();
+            if (!IsDisposed && !closing) webview.PostJson(json.Serialize(result));
+        }
+    }
     void SaveMessage(string message) {
         string id = null;
         try {
             var data = json.Deserialize<Dictionary<string, object>>(message);
+            if (Convert.ToString(data["type"]) == "desktop-mode") { EnterDesktop(); return; }
+            if (Convert.ToString(data["type"]) == "import-document") {
+                ImportDocument(Convert.ToString(data["id"]), Math.Min(2000, Convert.ToInt32(data["remaining"])));
+                return;
+            }
+            if (Convert.ToString(data["type"]) == "cancel-import") {
+                if (documentImport != null && importId == Convert.ToString(data["id"])) documentImport.Cancel();
+                return;
+            }
             if (Convert.ToString(data["type"]) == "quit") { Close(); return; }
             if (Convert.ToString(data["type"]) == "teaching-plugin") {
                 string failure = null;
@@ -411,13 +540,13 @@ sealed class DrawingWindow : Form {
                 webview.PostJson(json.Serialize(new { type = "teaching-plugin-result", error = failure }));
                 return;
             }
-            if (Convert.ToString(data["type"]) == "focus-chatgpt") {
-                bool found = false;
-                foreach (var process in System.Diagnostics.Process.GetProcessesByName("ChatGPT")) {
-                    if (process.MainWindowHandle == IntPtr.Zero) continue;
-                    ShowWindow(process.MainWindowHandle, 9); SetForegroundWindow(process.MainWindowHandle); found = true; break;
-                }
-                webview.PostJson(json.Serialize(new { type = "chatgpt-focus-result", error = found ? null : "Open ChatGPT on Windows, then ask your question in the chat with elixdraw-teacher connected." }));
+            if (Convert.ToString(data["type"]) == "student-turn") {
+                Guid channel, turn;
+                if (teacherTimer == null || !Guid.TryParseExact(Convert.ToString(data["channel"]), "N", out channel)
+                    || !Guid.TryParseExact(Convert.ToString(data["turnId"]), "D", out turn)) return;
+                string target = Path.Combine(teacherFolder, channel.ToString("N") + "." + turn.ToString("N") + ".turn.json");
+                var notice = new { session = teacherSession, conversationId = Convert.ToString(data["conversationId"]), turnId = turn.ToString("D") };
+                WriteExport(target, new UTF8Encoding(false).GetBytes(json.Serialize(notice)));
                 return;
             }
             if (Convert.ToString(data["type"]) == "open") { OpenDrawing(); return; }
@@ -461,7 +590,10 @@ sealed class DrawingWindow : Form {
         if (canClose || webview == null) return;
         args.Cancel = true;
         if (closing) return;
+        if (desktopInk != null && !desktopInk.CanClose()) return;
         closing = true;
+        LeaveDesktop();
+        if (documentImport != null) documentImport.Cancel();
         // Finish active text/ink and flush autosave before destroying the canvas.
         closeDone = new ScriptDone { Callback = delegate {
             BeginInvoke(new Action(delegate { canClose = true; if (closeTimer != null) closeTimer.Stop(); Close(); }));

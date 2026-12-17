@@ -1,6 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const Workspace=require('../workspace-store.js'),Store=require('../teacher-store.js'),Core=require('../teacher-core.js');
 const {handle,tools}=require('../teacher-bridge/server.cjs');
+const Classroom=require('../teacher-classroom.js');
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};};
 const scene={elements:[],background:'#ffffff'};
 test('chat keys survive reopening and never follow the current board or duplicate',()=>{
@@ -10,6 +11,20 @@ test('chat keys survive reopening and never follow the current board or duplicat
   assert.throws(()=>restored.bindConversation('chat-a'),/already/);assert.equal(restored.current().id,b);
   restored.duplicate(a);assert.equal(restored.current().conversationId,undefined);assert.equal(restored.conversation('chat-a').id,a);
   assert.throws(()=>restored.bindConversation('bad key'),/Invalid/);
+});
+test('a selected question stays bounded across 10 and 100 objects and excludes drafts',()=>{
+  function payload(n){
+    const elements=Array.from({length:n},(_,i)=>({id:'label_'+i,type:'text',text:'Count the cycles.',x:30,y:200*i,w:190,h:20,fontSize:18}));
+    const context=Classroom.reference(elements,new Set(['label_0']));
+    const turns=[{id:'q',kind:'question',text:'Why here?',step:1,context}];
+    return Classroom.sceneForRead({elements},turns,{1:{draft:'private draft'}},1,{});
+  }
+  const small=payload(10),large=payload(100);
+  assert.deepEqual(small.studentTurn,large.studentTurn);
+  assert.equal(JSON.stringify(large).length-JSON.stringify(small).length,1);
+  assert.equal(large.board.elements.length,0);
+  assert.deepEqual(large.responses,{});
+  assert.ok(!JSON.stringify(large).includes('private draft'));
 });
 test('questions and responses persist independently with their saved lesson',()=>{
   const memory=storage(),s=new Store(memory),question={prompt:'Predict what changes.',hint:'Look at the arrow.'};

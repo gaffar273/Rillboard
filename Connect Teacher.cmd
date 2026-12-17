@@ -5,7 +5,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-codex mcp add elixdraw-teacher -- node "%~dp0teacher-bridge\server.cjs"
+codex mcp add rillboard-teacher -- node "%~dp0teacher-bridge\server.cjs"
 if errorlevel 1 (
   echo Use the desktop MCP settings described in TEACHER.md.
 ) else (

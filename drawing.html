@@ -23,7 +23,11 @@
   <script src="workspace-store.js" defer></script>
   <script src="board-pdf.js" defer></script>
   <script src="document-import.js" defer></script>
+  <script src="vendor/mathlive/mathlive.min.js" defer></script>
+  <script src="vendor/nerdamer/worker-source.js" defer></script>
+  <script src="graph-math.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="symbolic.js" defer></script>
   <script src="plugins.js" defer></script>
 </head>
 <body>
@@ -62,6 +66,9 @@
     </nav>
 
     <div class="top-right">
+      <button class="button" id="desktop-mode" hidden title="Use apps and write over the desktop" aria-label="Desktop mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>Desktop
+      </button>
       <button class="button library-button" id="library-button" aria-expanded="false" data-icon="library">Library</button>
       <button class="button primary" id="export-button" data-icon="export">Export</button>
     </div>
@@ -72,7 +79,7 @@
     <section class="welcome" id="welcome" aria-label="Rillboard home">
       <div class="home-body"><h1>Your <em>whiteboard</em></h1><p>Sketch ideas, draw diagrams, and work through lessons.</p>
       <div class="home-actions"><button class="button primary" id="home-draw" data-icon="pencil">Start drawing</button><button class="button" data-action="boards" data-icon="folder">My boards</button></div>
-      <div class="home-links"><button data-action="open">Open a file</button><button data-action="templates">Browse templates</button></div></div>
+      <div class="home-links"><button data-action="open">Open a file</button><button data-action="import-document" hidden>Import PDF or slides</button><button data-action="import-pdf-word">Import PDF or Word</button><button data-action="templates">Browse templates</button></div></div>
       <div class="home-art" aria-hidden="true"><i></i><i></i><i></i></div>
     </section>
 
@@ -185,7 +192,8 @@
       <button data-action="present" data-icon="fit"><span>Present this drawing</span></button>
       <div class="menu-separator"></div>
       <button data-action="open" data-icon="folder"><span>Open…</span><kbd>Ctrl O</kbd></button>
-      <button data-action="import-document" data-icon="image"><span>Import PDF or Word…</span></button>
+      <button data-action="import-document" data-icon="download" hidden><span>Import PDF or PowerPoint…</span></button>
+      <button data-action="import-pdf-word" data-icon="image"><span>Import PDF or Word…</span></button>
       <button data-action="save" data-icon="save"><span>Save to file…</span><kbd>Ctrl S</kbd></button>
       <button data-action="export" data-icon="image"><span>Export image…</span><kbd>Ctrl Shift E</kbd></button>
       <div class="menu-separator"></div>
@@ -209,18 +217,19 @@
 
     <textarea id="text-editor" aria-label="Edit canvas text" spellcheck="false" hidden></textarea>
     <input type="file" id="file-input" accept=".excalidraw,.json,application/json" hidden>
-    <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+    <dialog id="document-import-dialog" aria-labelledby="document-import-title"><h2 id="document-import-title">Import pages</h2><p id="document-import-status" role="status">Choose a PDF or PowerPoint file.</p><button class="button" id="cancel-document-import">Cancel</button></dialog>
     <input type="file" id="document-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
     <div id="toast" role="status" aria-live="polite" hidden></div>
 
     <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="dialog-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" data-action="close-dialog" data-icon="close" aria-label="Close settings"></button></div>
-      <section class="settings-section"><h3>Live teaching</h3>
-        <div class="settings-row"><div><strong>Whiteboard connector</strong><p>Let your assistant write, draw and ask questions on this board.</p><span id="plugin-state" role="status">Checking connector</span></div><button class="button primary" id="plugin-toggle">Add plugin</button></div>
-        <label class="settings-row"><span><strong>Writing animation</strong><small>How new lesson steps appear.</small></span><select id="writing-mode"><option value="quick">Quick reveal</option><option value="instant">Instant</option></select></label>
-      </section><section class="settings-section"><h3>Assistant connection</h3><div class="settings-row"><div><strong>Connect a client</strong><p>ChatGPT / Codex, Gemini CLI or Claude Desktop.</p></div><button class="button" id="guide-open">Set up</button></div></section><p id="plugin-error" role="alert"></p>
+      <section class="settings-section"><h3>Add-ons</h3>
+        <div class="settings-row"><div><strong>Teaching</strong><p>Share a lesson board with a teacher in your connected AI app.</p><span id="plugin-state" role="status">Checking connector</span></div><button class="button primary" id="plugin-toggle">Add teaching</button></div>
+        <label class="settings-row" data-teaching-setting hidden><span><strong>Writing animation</strong><small>How new lesson steps appear.</small></span><select id="writing-mode"><option value="quick">Quick reveal</option><option value="instant">Instant</option></select></label>
+      </section><section class="settings-section" data-teaching-setting hidden><h3>Teacher connection</h3><div class="settings-row"><div><strong>Connect a client</strong><p>Use a chat app that supports a local MCP server.</p></div><button class="button" id="guide-open">Set up</button></div></section><p id="plugin-error" role="alert"></p>
     </dialog>
     <dialog id="connection-dialog" aria-labelledby="connection-title"><div class="dialog-heading"><h2 id="connection-title">Connect an assistant</h2><button class="icon-button" id="guide-close" data-icon="close" aria-label="Close guide"></button></div>
-      <label class="settings-row"><strong>Client</strong><select id="bridge-client"><option value="codex">ChatGPT / Codex</option><option value="gemini">Gemini CLI</option><option value="claude">Claude Desktop</option><option value="other">Other local MCP client</option></select></label>
+      <label class="settings-row"><strong>Client</strong><select id="bridge-client"><option value="other">Any local MCP client</option><option value="codex">ChatGPT / Codex</option><option value="gemini">Gemini CLI</option><option value="claude">Claude Desktop</option></select></label>
       <p class="connection-copy">Enable the whiteboard connector in Settings and install Node.js 18 or later.</p><p class="connection-copy" id="client-instructions"></p><pre id="bridge-command"></pre><button class="button" id="copy-command">Copy setup</button>
       <p class="connection-copy">Refresh the connection or reopen the client. In a chat, ask “Use my whiteboard to teach me about angles.”</p>
     </dialog>
@@ -249,18 +258,91 @@
     <dialog id="reset-dialog"><div class="dialog-heading"><h2>Start a fresh canvas?</h2><button class="icon-button" data-action="close-dialog" aria-label="Close" data-icon="close"></button></div><p>Your current drawing will be cleared. You can undo this, or save a copy first.</p><div class="reset-actions"><button class="button" data-action="save">Save a copy</button><button class="button primary" data-action="confirm-new">Clear canvas</button></div></dialog>
   </main>
 <dialog id="graph-dialog" aria-labelledby="graph-title"><form id="graph-form">
-  <div class="graph-heading"><div><h2 id="graph-title">Graph studio</h2><p>Explore curves, compare functions, or sketch on graph paper.</p></div><button type="button" class="button" data-action="close-dialog" aria-label="Close graph studio">✕</button></div>
-  <div class="graph-studio-layout"><div class="graph-controls">
-  <label>Graph type<select id="graph-mode"><option value="cartesian">Functions · y = f(x)</option><option value="implicit">Implicit · F(x, y) = G(x, y)</option><option value="parametric">Parametric · x(t); y(t)</option><option value="polar">Polar · r(θ)</option></select></label>
-  <label id="graph-expression-label" for="graph-expression">Expressions · one curve per line</label><textarea id="graph-expression" rows="4" maxlength="4000" placeholder="x^2&#10;2*sin(x)" spellcheck="false"></textarea>
-  <p id="graph-syntax">Use x; for example x^2 or if(x&lt;0, -x, sqrt(x)).</p>
-  <div class="graph-examples" id="graph-examples" aria-label="Example graphs"></div>
+  <header class="graph-heading">
+    <span class="graph-mark" aria-hidden="true">ƒ</span><h2 id="graph-title">Graph studio</h2>
+    <nav class="graph-tabs" aria-label="Math workspace"><button type="button" id="graph-tab" aria-pressed="true">Graph</button><button type="button" id="symbolic-tab" aria-pressed="false">Calculate</button></nav>
+    <button type="button" class="icon-button" data-action="close-dialog" data-icon="close" aria-label="Close graph studio"></button>
+  </header>
+  <div class="graph-studio-layout">
+    <section class="graph-controls" aria-label="Expression editor">
+      <label class="graph-field">Graph type
+        <select id="graph-mode"><option value="cartesian">Functions · y = f(x)</option><option value="implicit">Implicit · F(x, y) = G(x, y)</option><option value="parametric">Parametric · x(t), y(t)</option><option value="polar">Polar · r(θ)</option></select>
+      </label>
+      <h3>Expressions</h3>
+      <div id="graph-rows"></div>
+      <div class="graph-keys" role="group" aria-label="Math symbols">
+        <button type="button" data-math-key="square" aria-label="Square" title="Square">x²</button>
+        <button type="button" data-math-key="power" aria-label="Power" title="Power">xⁿ</button>
+        <button type="button" data-math-key="root" aria-label="Square root" title="Square root">√</button>
+        <button type="button" data-math-key="fraction" aria-label="Fraction" title="Fraction">½</button>
+        <button type="button" data-math-key="pi" aria-label="Pi" title="Pi">π</button>
+        <button type="button" data-math-key="integral" aria-label="Definite integral" title="Definite integral">∫</button>
+      </div>
+      <button type="button" id="graph-add" data-icon="plus">Add expression</button>
+      <h3>Examples</h3>
+      <div id="graph-examples" aria-label="Example graphs"></div>
+      <section id="graph-calculus">
+        <h3>Calculus</h3>
+        <select id="calculation" aria-label="Calculus view">
+          <option value="">Curves only</option><option value="area">Area on an interval</option>
+          <option value="volume">Volume about the x-axis</option><option value="tangent">Tangent and slope</option>
+        </select>
+        <div id="calculus-fields" hidden>
+          <label class="graph-field">Function<select id="calculus-curve"></select></label>
+          <label class="graph-field" id="calculus-boundary-field">Second boundary<select id="calculus-boundary"></select></label>
+          <div class="graph-ranges">
+            <label><span id="calculus-a-label">From x</span><input type="number" id="calculus-a" value="0" step="any"></label>
+            <label id="calculus-b-field">To x<input type="number" id="calculus-b" value="2" step="any"></label>
+          </div>
+          <button type="button" id="calculus-example" class="button">Load example</button>
+        </div>
+      </section>
+      <details id="graph-settings"><summary>Graph settings</summary>
   <div class="graph-ranges"><label>x minimum<input id="graph-xmin" type="number" value="-10" step="any" required></label><label>x maximum<input id="graph-xmax" type="number" value="10" step="any" required></label><label>y minimum<input id="graph-ymin" type="number" value="-10" step="any" required></label><label>y maximum<input id="graph-ymax" type="number" value="10" step="any" required></label><label>Grid spacing<input id="graph-step" type="number" value="1" min="0.000001" step="any" required></label><label>Detail<select id="graph-quality"><option value="2400">Standard</option><option value="6000">Fine</option></select></label></div>
   <div class="graph-ranges" id="graph-parameter" hidden><label>t / θ minimum<input id="graph-tmin" type="number" value="0" step="any" required></label><label>t / θ maximum<input id="graph-tmax" type="number" value="6.283185307179586" step="any" required></label></div>
   <label class="graph-equal"><input id="graph-equal-scale" type="checkbox" checked> Equal unit lengths on both axes</label>
-  <details><summary>Functions & notation</summary><p>Up to 8 curves, one per line. Multiplication: 2x or 2*x. Powers: x^2. Constants: pi, e. Angles use radians.</p><p>sin, cos, tan, sec, csc, cot, asin, acos, atan, atan2(y,x), sinh, cosh, tanh, asinh, acosh, atanh, sqrt, cbrt, abs, exp, ln, log (base 10), log2, floor, ceil, round, sign, min, max, pow, hypot.</p><p>Piecewise: if(x&lt;0, -x, x^2). Comparisons: &lt;, &gt;, &lt;=, &gt;=, ==, !=. Remainder: %.</p></details>
-  </div><div class="graph-preview-panel"><div id="graph-preview" aria-label="Graph preview"></div><button type="button" class="button" id="graph-preview-button">Preview curves</button><p>Numerical 2D plots. Fine detail, discontinuities and isolated points may need a narrower range; this is not a symbolic solver.</p><div class="graph-paper-card"><strong>Blank graph paper</strong><p>Drag on the board to choose the width and height. Write or sketch on top.</p><button type="button" class="button" data-action="graph-paper">▦ Draw graph paper</button></div></div></div>
-  <p id="graph-error" role="alert"></p><div class="dialog-actions"><button class="button" type="button" data-action="close-dialog">Cancel</button><button class="button primary" type="submit">Insert graph</button></div>
+      </details>
+  <details><summary>Functions & notation</summary><p id="graph-syntax"></p><p>Type pi for π, sqrt for √, or int for ∫. Press Tab to move between empty boxes and the right arrow to leave a power.</p><p>Enter up to eight expressions. Multiplication: 2x or 2*x. Powers: x^2. Constants: pi, e. Angles use radians.</p><p>sin, cos, tan, sec, csc, cot, asin, acos, atan, atan2(y,x), sinh, cosh, tanh, asinh, acosh, atanh, sqrt, cbrt, abs, exp, ln, log (base 10), log2, floor, ceil, round, sign, min, max, pow, hypot.</p><p>Piecewise: if(x&lt;0, -x, x^2). Comparisons: &lt;, &gt;, &lt;=, &gt;=, ==, !=. Remainder: %.</p></details>
+    </section>
+    <section class="graph-plot" aria-label="Live graph">
+      <div id="graph-preview"></div>
+      <div id="calculus-result" aria-live="polite" hidden><strong></strong><span></span><div id="calculus-solid"></div></div>
+      <div class="graph-zoom" aria-label="Plot controls">
+        <button type="button" data-graph-zoom="in" data-icon="plus" aria-label="Zoom in on graph" title="Zoom in"></button>
+        <button type="button" data-graph-zoom="out" data-icon="minus" aria-label="Zoom out on graph" title="Zoom out"></button>
+        <button type="button" data-graph-zoom="reset" data-icon="fit" aria-label="Reset graph view" title="Reset view"></button>
+      </div>
+    </section>
+  </div>
+  <section id="symbolic-panel" hidden aria-label="Symbolic calculator">
+    <div class="symbolic-editor">
+      <h3>Symbolic calculator</h3>
+      <label class="graph-field">Operation<select id="symbolic-op">
+        <option value="simplify">Simplify</option><option value="factor">Factor</option><option value="expand">Expand</option>
+        <option value="diff">Derivative / partial derivative</option><option value="integrate">Antiderivative</option>
+        <option value="defint">Definite integral</option><option value="limit">Limit</option><option value="solve">Solve an equation</option>
+        <option value="sum">Finite sum</option><option value="product">Finite product</option>
+        <option value="determinant">Matrix determinant</option><option value="invert">Matrix inverse</option>
+      </select></label>
+      <label class="graph-field">Expression<math-field id="symbolic-input" aria-label="Symbolic expression"></math-field></label>
+      <div class="graph-ranges">
+        <label id="symbolic-variable-field">Variable<input id="symbolic-variable" value="x" maxlength="12"></label>
+        <label id="symbolic-from-field"><span>From</span><input id="symbolic-from" value="0"></label>
+        <label id="symbolic-to-field">To<input id="symbolic-to" value="1"></label>
+      </div>
+      <p class="symbolic-tip">Type pi, sqrt, int, sum, prod or lim. Use Tab to move between boxes.</p>
+      <div class="symbolic-actions"><button type="button" id="symbolic-run" class="button primary">Calculate</button><button type="button" id="symbolic-example" class="button">Load example</button></div>
+    </div>
+    <div class="symbolic-answer"><h3>Result</h3><span id="symbolic-status" role="status">Enter an expression and choose Calculate.</span>
+      <math-field id="symbolic-output" read-only aria-label="Calculation result" hidden></math-field>
+      <div class="symbolic-actions" id="symbolic-result-actions" hidden><button type="button" class="button" id="symbolic-plot">Plot result</button><button type="button" class="button" id="symbolic-copy">Copy LaTeX</button></div>
+    </div>
+  </section>
+  <footer class="graph-footer">
+    <button class="button" type="button" data-action="graph-paper">Blank graph paper</button>
+    <span id="graph-error" role="status"></span>
+    <button class="button primary" id="graph-insert" type="submit">Insert graph</button>
+  </footer>
 </form></dialog>
 </body>
 </html>

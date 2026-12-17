@@ -17,4 +17,4 @@ data.
 
 PDF export opens the browser's print window; choose **Save as PDF** there.
 
-Live teaching needs the Windows app and is not included in this edition.
+Desktop ink, screen capture, the desktop media library and live teaching require the Windows app.

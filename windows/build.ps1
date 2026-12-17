@@ -26,12 +26,30 @@ $nativeIcon = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
 $iconFile = [IO.File]::Create($iconPath)
 $nativeIcon.Save($iconFile)
 $iconFile.Dispose(); $nativeIcon.Dispose(); $pen.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
-$resources = @('styles.css','india-boundary.js','perfect-freehand.js','shapes.js','geometry.js','device-storage.js','workspace-store.js','board-pdf.js','document-import.js','app.js','plugins.js','teacher.css','teacher-core.js','teacher-store.js','teacher.js','icon.svg') | ForEach-Object { '/resource:' + (Join-Path $appRoot $_) + ',Assets.' + $_ }
-$resources += @('fonts/geist.woff2','fonts/instrument-serif-italic.woff2','vendor/pdf.min.js','vendor/pdf.worker.min.js','vendor/mammoth.browser.min.js') | ForEach-Object { '/resource:' + (Join-Path $appRoot $_) + ',Assets.' + $_ }
+$resources = @('styles.css','india-boundary.js','perfect-freehand.js','shapes.js','geometry.js','device-storage.js','workspace-store.js','board-pdf.js','document-import.js','graph-math.js','symbolic.js','app.js','plugins.js','teacher.css','teacher-core.js','teacher-store.js','teacher-classroom.js','teacher.js','icon.svg') | ForEach-Object { '/resource:' + (Join-Path $appRoot $_) + ',Assets.' + $_ }
+$resources += @('fonts/geist.woff2','fonts/instrument-serif-italic.woff2') | ForEach-Object { '/resource:' + (Join-Path $appRoot $_) + ',Assets.' + $_ }
+$resources += Get-ChildItem -LiteralPath (Join-Path $appRoot 'vendor') -File -Recurse | ForEach-Object {
+    $relative = $_.FullName.Substring($appRoot.Length + 1).Replace('\','/')
+    '/resource:' + $_.FullName + ',Assets.' + $relative
+}
 $resources += @('server.cjs','client.cjs') | ForEach-Object { '/resource:' + (Join-Path $appRoot ('teacher-bridge\' + $_)) + ',Plugin.' + $_ }
 $resources += '/resource:' + (Join-Path $appRoot 'drawing.html') + ',Assets.index.html'
 $outputPath = Join-Path $appRoot 'dist\Rillboard.exe'
 $arguments = @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll','/reference:System.Web.Extensions.dll',('/win32icon:' + $iconPath),('/win32manifest:' + (Join-Path $PSScriptRoot 'app.manifest')),('/out:' + $outputPath),('/resource:' + $loaderPath + ',Assets.WebView2Loader.dll')) + $resources + @((Join-Path $PSScriptRoot 'Desktop.cs'))
+$arguments += @('/reference:System.Runtime.dll','/reference:System.Runtime.WindowsRuntime.dll','/reference:System.Runtime.InteropServices.WindowsRuntime.dll','/reference:Microsoft.CSharp.dll')
+$arguments += @('Foundation','Storage','Data','Graphics','UI') | ForEach-Object { '/reference:' + (Join-Path $env:WINDIR "System32\WinMetadata\Windows.$_.winmd") }
+$arguments += Join-Path $PSScriptRoot 'DocumentImporter.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopInk.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopCapture.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopMedia.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopInkStore.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopInkFiles.cs'
+$arguments += Join-Path $PSScriptRoot 'DesktopProjection.cs'
+$arguments += '/resource:' + (Join-Path $PSScriptRoot 'DesktopTools.xaml') + ',DesktopTools.xaml'
+$arguments += '/reference:System.Xaml.dll'
+$arguments += @('WindowsBase','PresentationCore','PresentationFramework') | ForEach-Object {
+    '/reference:' + (Join-Path (Split-Path $compilerPath) "WPF\$_.dll")
+}
 & $compilerPath @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Windows application compilation failed.' }
 Copy-Item -LiteralPath $outputPath -Destination (Join-Path $appRoot 'Rillboard.exe') -Force

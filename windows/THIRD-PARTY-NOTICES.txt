@@ -113,3 +113,5 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+MathLive 0.111.4 (Arno Gourdol), KaTeX fonts (Khan Academy), and Nerdamer 1.1.13 (Martin Donk) are bundled for offline math editing and calculation. The MIT licenses accompany their respective files under vendor/ in the application assets.

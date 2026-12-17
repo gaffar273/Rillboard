@@ -1,0 +1,204 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Rillboard desktop tools" WindowStyle="None" AllowsTransparency="True"
+        Background="Transparent" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" UseLayoutRounding="True"
+        FontFamily="Segoe UI" FontSize="11" FontWeight="SemiBold">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#283750"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Height" Value="46"/>
+      <Setter Property="Margin" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="7" BorderThickness="1"
+                    Background="{TemplateBinding Background}" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="#EDF2FA"/>
+                <Setter Property="Foreground" Value="#1E49BA"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="selected">
+                <Setter TargetName="Face" Property="Background" Value="#E0EBFF"/>
+                <Setter TargetName="Face" Property="BorderBrush" Value="#91AEF6"/>
+                <Setter Property="Foreground" Value="#1E49BA"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="#CADCFF"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="Opacity" Value="0.35"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Path">
+      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+      <Setter Property="StrokeThickness" Value="1.7"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+    </Style>
+    <Style TargetType="Separator">
+      <Setter Property="Margin" Value="4,4"/>
+      <Setter Property="Background" Value="#DEE5EF"/>
+    </Style>
+  </Window.Resources>
+  <Border Background="White" BorderBrush="#B9C6DA" BorderThickness="1" CornerRadius="14" Padding="5" Margin="5">
+    <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Opacity="0.25"/></Border.Effect>
+    <StackPanel Width="68">
+      <Grid>
+        <Border HorizontalAlignment="Left" Width="32" Name="Grip" Cursor="SizeAll" Background="Transparent" Height="24" ToolTip="Drag to move the toolbar">
+          <Path Stroke="#8290A5" StrokeThickness="2.6" StrokeDashArray="0.2 2" StrokeDashCap="Round"
+                Data="M2,8 H20 M2,14 H20"/>
+        </Border>
+        <Button Name="Fold" Width="32" HorizontalAlignment="Right" Height="26" ToolTip="Collapse toolbar" AutomationProperties.Name="Collapse toolbar">
+          <Path Name="Chevron" Data="M5,14 L11,8 17,14" />
+        </Button>
+      </Grid>
+      <StackPanel Name="ToolList">
+        <Button Name="Board" Background="#EAF0FE" Foreground="#244BC4" ToolTip="Return to Rillboard">
+          <StackPanel><Path Data="M2,3 H20 V16 H2 Z M11,16 V20 M7,20 H15 M6,12 L10,8 13,10 16,7"/><TextBlock Text="Board"/></StackPanel>
+        </Button>
+        <Separator/>
+        <Button Name="Pen" ToolTip="Write on the screen. Hold for colors and thickness.">
+          <StackPanel><Path Data="M3,19 L4,14 15,3 Q16,2 17,3 L19,5 Q20,6 19,7 L8,18 Z M13,5 L17,9"/><TextBlock Text="Pen  ▾"/></StackPanel>
+        </Button>
+        <Button Name="Eraser" ToolTip="Erase ink. Hold for eraser options.">
+          <StackPanel><Path Data="M2,13 L12,3 Q13,2 14,3 L20,9 10,19 H7 Z M7,8 L15,16 M9,19 H20"/><TextBlock Text="Eraser  ▾"/></StackPanel>
+        </Button>
+        <Button Name="Marker" ToolTip="Highlight text. Hold for colors and thickness.">
+          <StackPanel><Path Data="M15,2 L6,11 11,16 20,7 Z M7,12 L3,16 6,19 10,15 M2,20 H17"/><TextBlock Text="Marker  ▾"/></StackPanel>
+        </Button>
+        <Button Name="Pointer" ToolTip="Use the apps under your ink">
+          <StackPanel><Path Data="M4,2 L19,12 12,13 16,19 13,21 9,14 4,19 Z"/><TextBlock Text="Cursor"/></StackPanel>
+        </Button>
+        <Button Name="Laser" ToolTip="Point without leaving ink">
+          <StackPanel><Ellipse Width="17" Height="17" Margin="0,2,0,3" Fill="#44FF3333" Stroke="#E22B37" StrokeThickness="2.5"/><TextBlock Text="Laser"/></StackPanel>
+        </Button>
+        <Button Name="Keyboard" ToolTip="Open the Windows on-screen keyboard">
+          <StackPanel><Path Data="M1,4 H21 V18 H1 Z M5,8 H6 M10,8 H11 M15,8 H16 M5,11 H6 M10,11 H11 M15,11 H16 M7,14 H15"/><TextBlock Text="Keyboard"/></StackPanel>
+        </Button>
+        <Separator/>
+        <Button Name="Destination" Height="37" ToolTip="Choose where Area and Screen captures go" Background="#EAF0FE" Foreground="#244BC4">
+          <StackPanel>
+            <TextBlock Text="Capture to" FontSize="10" HorizontalAlignment="Center"/>
+            <TextBlock Name="DestinationLabel" Text="Board  ▸" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Popup Name="Destinations" Placement="Right" HorizontalOffset="5" AllowsTransparency="True" StaysOpen="False">
+          <Border Background="White" BorderBrush="#B9C6DA" BorderThickness="1" CornerRadius="12" Padding="9">
+            <StackPanel Width="180">
+              <TextBlock Margin="5,3,5,8" Text="Capture to" FontSize="14" Foreground="#182945"/>
+              <Button Name="ToBoard" Content="Current board" Height="34"/>
+              <Button Name="ToPage" Content="New board page" Height="34"/>
+              <Button Name="ToInk" Content="New Desktop ink page" Height="34"/>
+              <Button Name="ToLibrary" Content="Media library" Height="34"/>
+              <Button Name="ToFile" Content="PNG file…" Height="34"/>
+            </StackPanel>
+          </Border>
+        </Popup>
+        <Button Name="Area" ToolTip="Freeze the desktop and select an area. Esc cancels.">
+          <StackPanel><Path Data="M2,8 V3 H7 M15,3 H20 V8 M20,14 V19 H15 M7,19 H2 V14 M11,8 V14 M8,11 H14"/><TextBlock Text="Area"/></StackPanel>
+        </Button>
+        <Button Name="Screen" ToolTip="Capture the display containing the toolbar">
+          <StackPanel><Path Data="M2,6 H7 L9,3 H13 L15,6 H20 V19 H2 Z M15,12 A4,4 0 1 0 7,12 A4,4 0 1 0 15,12"/><TextBlock Text="Screen"/></StackPanel>
+        </Button>
+        <Button Name="Library" ToolTip="Media library · Drop files here">
+          <StackPanel><Path Data="M2,7 H16 V19 H2 Z M6,4 H20 V16 M3,16 L7,12 10,15 12,13 16,17 M12,10 h0.2"/><TextBlock Text="Library"/></StackPanel>
+        </Button>
+        <Popup Name="LibraryPanel" Placement="Right" HorizontalOffset="5" AllowsTransparency="True" StaysOpen="True">
+          <Border Name="MediaDrop" Background="White" BorderBrush="#B9C6DA" BorderThickness="1" CornerRadius="12" Padding="12">
+            <StackPanel Width="280">
+              <DockPanel>
+                <Button Name="CloseLibrary" Height="30" Width="30" DockPanel.Dock="Right" ToolTip="Close library" Content="×" FontSize="18"/>
+                <Button Name="ImportMedia" Height="30" Width="68" DockPanel.Dock="Right" Background="#EAF0FE" Foreground="#244BC4" Content="+ Import"/>
+                <TextBlock Text="Media library" Margin="4,0" FontSize="16" Foreground="#182945" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Margin="4,8,4,10" Foreground="#51647F" FontWeight="Normal" FontSize="12" TextWrapping="Wrap" Text="Drag an image to Board or, with Pen active, onto the desktop for a new ink page. Use Cursor to drag files into other apps."/>
+              <Border Background="#F4F7FC" CornerRadius="8" Padding="5">
+                <Grid>
+                  <TextBlock Name="EmptyMedia" Text="Drop images, videos or audio here" Foreground="#51647F" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30"/>
+                  <ScrollViewer Name="MediaScroll" VerticalScrollBarVisibility="Auto" MaxHeight="320">
+                    <StackPanel Name="MediaItems"/>
+                  </ScrollViewer>
+                </Grid>
+              </Border>
+              <DockPanel Margin="0,6,0,0">
+                <Button Name="MediaNext" Height="28" Width="34" Content="›" ToolTip="Next items" DockPanel.Dock="Right"/>
+                <Button Name="MediaPrev" Height="28" Width="34" Content="‹" ToolTip="Previous items" DockPanel.Dock="Right"/>
+                <TextBlock Name="MediaCount" Foreground="#51647F" Margin="4,0" VerticalAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </Popup>
+        <Button Name="Project" ToolTip="Choose what to show on an extended display" Visibility="Collapsed">
+          <StackPanel><Path Data="M1,11 Q11,-3 21,11 Q11,25 1,11 Z M14,11 A3,3 0 1 0 8,11 A3,3 0 1 0 14,11"/><TextBlock Name="ProjectLabel" Text="Project"/></StackPanel>
+        </Button>
+        <Popup Name="Options" Placement="Right" HorizontalOffset="6" AllowsTransparency="True" StaysOpen="False">
+          <Border Background="White" BorderBrush="#B9C6DA" BorderThickness="1" CornerRadius="10" Padding="7">
+            <StackPanel Width="162">
+              <TextBlock Name="Heading" Margin="5" Foreground="#283750" FontSize="13"/>
+              <UniformGrid Name="Colors" Columns="3"/>
+              <UniformGrid Name="Widths" Columns="3" Margin="0,3,0,0"/>
+              <Button Name="Whole" Content="Whole stroke" Height="32"/>
+            </StackPanel>
+          </Border>
+        </Popup>
+        <Separator/>
+        <UniformGrid Columns="2">
+          <Button Name="Undo" Height="32" ToolTip="Undo" AutomationProperties.Name="Undo">
+            <Path Data="M9,5 L3,10 9,15 M4,10 H13 Q19,10 19,17"/>
+          </Button>
+          <Button Name="Redo" Height="32" ToolTip="Redo" AutomationProperties.Name="Redo">
+            <Path Data="M13,5 L19,10 13,15 M18,10 H9 Q3,10 3,17"/>
+          </Button>
+        </UniformGrid>
+        <Button Name="Clear" Height="30" Content="Clear" ToolTip="Clear this ink page"/>
+        <Button Name="Files" Height="45" ToolTip="Pages, save and export (Ctrl+S)" Background="#EAF0FE" Foreground="#244BC4">
+          <StackPanel>
+            <TextBlock Name="PageLabel" Text="Page 1  ▸" HorizontalAlignment="Center"/>
+            <TextBlock Name="Status" Text="Saved" FontSize="10" Foreground="#116750" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Popup Name="FilesPanel" Placement="Right" HorizontalOffset="5" AllowsTransparency="True" StaysOpen="False">
+          <Border Background="White" BorderBrush="#B9C6DA" BorderThickness="1" CornerRadius="12" Padding="10">
+            <StackPanel Width="224">
+              <TextBlock Text="Desktop ink" FontSize="15" Margin="5,3" Foreground="#182945"/>
+              <TextBlock Name="SaveDetails" Margin="5,0,5,7" TextWrapping="Wrap" Foreground="#4C6080" FontWeight="Normal"/>
+              <UniformGrid Columns="3">
+                <Button Name="PrevPage" Height="34" Content="‹ Previous"/>
+                <Button Name="NextPage" Height="34" Content="Next ›"/>
+                <Button Name="NewPage" Height="34" Content="+ New" Background="#EAF0FE" Foreground="#244BC4"/>
+              </UniformGrid>
+              <Separator/>
+              <Button Name="RetrySave" Height="34" Content="Retry autosave" Visibility="Collapsed"/>
+              <Button Name="SendInk" Height="38" Content="Copy editable ink to board" Background="#EAF0FE" Foreground="#244BC4"/>
+              <Button Name="RemoveBackground" Height="34" Content="Remove page background…" Visibility="Collapsed"/>
+              <Button Name="SaveInk" Height="36" Content="Save ink file…"/>
+              <Button Name="LoadInk" Height="36" Content="Open ink as a new page…"/>
+              <Button Name="SavePng" Height="36" Content="Export transparent PNG…"/>
+              <Separator/>
+              <TextBlock Margin="5,3" Foreground="#283750" FontSize="12" Text="Save with screen background"/>
+              <UniformGrid Columns="2">
+                <Button Name="AreaPng" Height="34" Content="Area to PNG…"/>
+                <Button Name="ScreenPng" Height="34" Content="Screen to PNG…"/>
+              </UniformGrid>
+              <TextBlock Margin="6,5" TextWrapping="Wrap" Foreground="#51647F" FontWeight="Normal" Text="Screen images are saved only when you capture or import them."/>
+            </StackPanel>
+          </Border>
+        </Popup>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

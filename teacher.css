@@ -14,7 +14,7 @@
 #teacher-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;width:min(760px,calc(100vw - 80px));max-height:38vh;overflow:auto;z-index:11;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);font:14px/1.45 var(--ui-font)}
 #teacher-caption{white-space:pre-wrap;margin:5px 0 0}#teacher-practice{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}#teacher-question{display:block;font-weight:600;margin-bottom:8px}.teacher-answer-row{display:flex;gap:6px;align-items:center}#teacher-answer{flex:1;min-width:80px;border:1px solid var(--line);border-radius:7px;background:var(--page);color:var(--text);padding:8px;font:inherit}#teacher-practice p{margin:7px 0 0;font-size:12px;color:var(--muted)}
 #teacher-overlay{pointer-events:none}.teacher-pointer{fill:#f59f00;stroke:white;stroke-width:3}.teacher-focus{fill:none;stroke:#f59f00;stroke-width:3;stroke-dasharray:9 5}
-body.teacher-active #canvas{cursor:grab}body.teacher-active #welcome,body.teacher-active #tool-hint,body.teacher-active #tools-note,body.teacher-active #menu-note{visibility:hidden}
+body.teacher-active #welcome,body.teacher-active #tool-hint,body.teacher-active #tools-note,body.teacher-active #menu-note{visibility:hidden}
 #teacher-scroll{position:fixed;right:4px;top:128px;bottom:80px;width:16px;overflow-y:scroll;overflow-x:hidden;z-index:11;scrollbar-color:#8193bb var(--subtle);border-radius:8px}#teacher-scroll>div{width:1px;pointer-events:none}
 #teacher-navigation{position:fixed;left:50%;transform:translateX(-50%);bottom:17px;display:flex;gap:4px;z-index:11;background:var(--panel);padding:4px;border:1px solid var(--line);border-radius:9px}
 #teacher-navigation button{font:12px var(--ui-font);color:var(--text);border:0;border-radius:6px;padding:8px 9px;cursor:pointer}
@@ -30,3 +30,33 @@ body.teacher-active #canvas{cursor:grab}body.teacher-active #welcome,body.teache
 #teacher-scroll:focus-visible{box-shadow:0 0 0 2px var(--purple)}
 
 #teacher-scroll-thumb{pointer-events:none;z-index:12}
+
+#teacher-panel{top:72px;bottom:auto;max-height:calc(100vh - 144px);width:min(320px,calc(100vw - 40px));gap:12px}
+#teacher-panel h2{font-size:17px;overflow-wrap:anywhere}
+#teacher-panel #teacher-connection{background:transparent;padding:0;font-size:12px;color:var(--muted)}
+#teacher-panel details{border-top:1px solid var(--line);padding-top:10px}
+#teacher-panel summary{font-weight:600;cursor:pointer}
+.teacher-review-body{display:grid;gap:9px;margin-top:10px}
+#teacher-usage-figures{display:grid;grid-template-columns:auto auto;gap:6px 12px;margin:10px 0 0;font-size:12px}
+#teacher-usage-figures dt{color:var(--muted)}
+#teacher-usage-figures dd{margin:0;text-align:right}
+#teacher-dock{width:min(640px,calc(100vw - 64px));padding:14px 18px}
+#teacher-dock .teacher-kicker{font-size:12px;text-transform:none;letter-spacing:0;color:var(--muted)}
+#teacher-dock .teacher-heading button{border:0;background:transparent;color:var(--muted)}
+#teacher-practice,#teacher-ask{margin:8px 0 0;border:0;padding:0}
+#teacher-ask label,#teacher-question{display:block;font-weight:600;margin-bottom:8px}
+.teacher-answer-row{flex-wrap:wrap}
+#teacher-answer,#teacher-message{min-width:130px;flex:1 1 170px;border:1px solid var(--line);border-radius:7px;background:var(--page);color:var(--text);padding:8px 10px;font:inherit}
+#teacher-dock .primary,#teacher-navigation #teacher-ask-open{background:var(--action);color:white}
+#teacher-navigation button{background:transparent}
+#teacher-target,.teacher-delivery{font:12px/1.5 var(--ui-font);color:var(--muted)}
+#teacher-target{margin:5px 0 0}
+.teacher-attachment{display:flex;align-items:center;gap:8px;margin-top:7px}
+#teacher-dock .teacher-attachment button{font-size:12px;padding:4px 8px}
+#teacher-mark{r:6;fill:#2454a3;stroke:white;stroke-width:2;pointer-events:none}
+body.teacher-pointing #canvas{cursor:crosshair}
+.teacher-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.teacher-delivery:has(#teacher-answer-status:not(:empty)){margin-top:8px}
+#teacher-dock .teacher-delivery button{padding:2px 6px;font-size:12px}
+
+@media(max-width:850px){#teacher-panel{top:126px;max-height:calc(100vh - 200px)}}

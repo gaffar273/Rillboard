@@ -23,7 +23,7 @@ async function request(method,params={},options={}){
     for(let i=0;i<80;i++){await delay(150);if(launchError)throw launchError;try{connected=await session(directory);break;}catch{}}
     if(!connected)throw new Error('The drawing app did not become ready. Open it and try again.');
   }
-  if(connected.enabled===false)throw new Error('GPT Teaching is off. Open the Rillboard menu, choose Settings, then Add plugin.');
+  if(connected.enabled===false)throw new Error('Teaching is off. Open Settings → Add-ons and choose Add teaching.');
   const id=crypto.randomUUID().replaceAll('-','');
   const input=path.join(directory,id+'.request.json'),output=path.join(directory,id+'.response.json'),temporary=input+'.tmp';
   const timeout=options.timeout||20000;
@@ -40,7 +40,7 @@ async function request(method,params={},options={}){
     throw new Error('Board response timed out. Read the board before retrying; the command may have been applied.');
   }finally{await Promise.all([input,output,temporary].map(file=>fs.rm(file,{force:true}).catch(()=>{})));}
 }
-module.exports={request};
+module.exports={request,defaultDirectory};
 if(require.main===module){
   (async()=>{
     const [method,input,output]=process.argv.slice(2);

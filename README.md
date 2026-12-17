@@ -99,18 +99,9 @@ Official Windows releases are built by GitHub Actions (`.github/workflows/releas
 winget install AGSLabs.Rillboard
 ```
 
-The package becomes available once it is accepted into the [Windows Package Manager community repository](https://github.com/microsoft/winget-pkgs). Manifests live in `winget/`.
+The package becomes available once it is accepted into the [Windows Package Manager community repository](https://github.com/microsoft/winget-pkgs) ([submission](https://github.com/microsoft/winget-pkgs/pull/509378)). Manifests live in `winget/`.
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- Committers and reviewers: [gaffar273](https://github.com/gaffar273), [mdfaizhamidkhan](https://github.com/mdfaizhamidkhan)
-- Approvers: [gaffar273](https://github.com/gaffar273)
-
-Only files built by the release workflow from this repository are signed. Each signing request is approved by an approver. Signing is being set up: releases published before it is approved are not signed.
-
-### Privacy
+## Privacy
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Boards and history stay on the computer. Live teaching connects only to an assistant the user starts on the same computer.
 

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: AGSLabs.Rillboard
 PackageVersion: 2.3.1
 MinimumOSVersion: 10.0.0.0
@@ -16,4 +16,4 @@ Installers:
   InstallerUrl: https://agslabs.tech/downloads/rillboard/2.3.1/Rillboard-Setup.exe
   InstallerSha256: 1B09E7DAF481B6DF2CD8388A8A05D6F27CA2B59A9730762AEE0E201FDE98DAC8
 ManifestType: installer
-ManifestVersion: 1.6.0
+ManifestVersion: 1.28.0

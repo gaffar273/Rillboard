@@ -91,4 +91,29 @@ The build needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget insta
 
 The Linux packages build on Linux or macOS with Node.js 18 or later, Python 3 and `tar`. `npm run build:linux` writes `dist/rillboard-linux.tar.gz` and `dist/rillboard.deb`; copy both into `downloads/` to publish them on the download page.
 
+Official Windows releases are built by GitHub Actions (`.github/workflows/release.yml`) when a `v*` tag is pushed, and published on the [releases page](https://github.com/gaffar273/Rillboard/releases).
+
+## Install with winget
+
+```powershell
+winget install AGSLabs.Rillboard
+```
+
+The package becomes available once it is accepted into the [Windows Package Manager community repository](https://github.com/microsoft/winget-pkgs). Manifests live in `winget/`.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [gaffar273](https://github.com/gaffar273), [mdfaizhamidkhan](https://github.com/mdfaizhamidkhan)
+- Approvers: [gaffar273](https://github.com/gaffar273)
+
+Only files built by the release workflow from this repository are signed. Each signing request is approved by an approver. Signing is being set up: releases published before it is approved are not signed.
+
+### Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Boards and history stay on the computer. Live teaching connects only to an assistant the user starts on the same computer.
+
+## License
+
 Rillboard is released under the [MIT License](LICENSE). The Windows package includes the third-party notices.

@@ -1,0 +1,136 @@
+# Builds Rillboard for Windows on GitHub's runners, signs it through SignPath
+# when signing is configured, and publishes a GitHub release for version tags.
+#
+# Signing turns on when the repository variable SIGNPATH_ORGANIZATION_ID and the
+# secret SIGNPATH_API_TOKEN are set (see .signpath/README.md). Without them the
+# workflow still builds and publishes unsigned files.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    env:
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match package.json version $version." }
+
+      - name: Test
+        run: npm test
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Rillboard.exe
+        env:
+          RILLBOARD_SKIP_INSTALLER: '1'
+        run: node build.cjs
+
+      - name: Upload unsigned app
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: rillboard-app-unsigned
+          path: dist/Rillboard.exe
+          if-no-files-found: error
+
+      - name: Sign Rillboard.exe
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rillboard
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-app
+
+      - name: Use the signed app
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item signed-app/Rillboard.exe dist/Rillboard.exe -Force
+
+      - name: Build the setup wizard
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./windows/installer.ps1 -Version $version
+
+      - name: Upload unsigned setup
+        id: unsigned-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: rillboard-setup-unsigned
+          path: dist/Rillboard-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign Rillboard-Setup.exe
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rillboard
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY || 'release-signing' }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-setup
+
+      - name: Use the signed setup
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item signed-setup/Rillboard-Setup.exe dist/Rillboard-Setup.exe -Force
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: rillboard-windows
+          path: |
+            dist/Rillboard-Setup.exe
+            dist/Rillboard.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = (Get-FileHash dist/Rillboard-Setup.exe -Algorithm SHA256).Hash
+          $app = (Get-FileHash dist/Rillboard.exe -Algorithm SHA256).Hash
+          $signing = if ($env:SIGN -eq 'true') { 'Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).' } else { 'These files are not code-signed. Windows may show "Windows protected your PC": choose More info, then Run anyway.' }
+          $notes = @"
+          Run **Rillboard-Setup.exe** to install Rillboard, or open **Rillboard.exe** without installing.
+
+          Requires 64-bit Windows 10 or 11, .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime.
+
+          $signing
+
+          | File | SHA-256 |
+          | --- | --- |
+          | Rillboard-Setup.exe | ``$setup`` |
+          | Rillboard.exe | ``$app`` |
+          "@
+          gh release create "${{ github.ref_name }}" dist/Rillboard-Setup.exe dist/Rillboard.exe --title "Rillboard ${{ github.ref_name }}" --notes $notes

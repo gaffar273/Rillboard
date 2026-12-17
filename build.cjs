@@ -27,4 +27,6 @@ if (process.platform !== 'win32') throw new Error('Build the Windows executable 
 const buildEnv = { ...process.env, PSModulePath: path.join(process.env.WINDIR, 'System32/WindowsPowerShell/v1.0/Modules') };
 execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows', 'build.ps1')], { stdio: 'inherit', env: buildEnv });
 execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows', 'package.ps1')], { stdio: 'inherit', env: buildEnv });
-console.log('Build successful. Open Rillboard.exe, or extract Rillboard Windows.zip and run Install Drawing.cmd.');
+const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows', 'installer.ps1'), '-Version', version], { stdio: 'inherit', env: buildEnv });
+console.log('Build successful. Run Rillboard-Setup.exe to install, or open Rillboard.exe without installing.');

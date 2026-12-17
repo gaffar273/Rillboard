@@ -51,8 +51,9 @@ On Linux, boards live in the browser's storage, which holds roughly a dozen impo
 
 ## Install on Windows
 
-1. Download `Rillboard-Windows.zip` from the [Rillboard download page](https://agslabs.tech/product/rillboard) and extract it.
-2. Run **Install Drawing.cmd** to create Desktop and Start menu shortcuts. You can also open **Rillboard.exe** directly.
+1. Download `Rillboard-Setup.exe` from the [Rillboard download page](https://agslabs.tech/product/rillboard) and run it.
+2. Follow the setup wizard. It installs for your account without administrator rights, adds a Start menu shortcut and, if you choose, a desktop shortcut. Remove Rillboard from **Settings › Apps**; your boards are kept.
+3. To run without installing, download the standalone **Rillboard.exe** and open it directly.
 
 Rillboard requires Windows 10 or 11 (64-bit), .NET Framework 4.8, and the Microsoft Edge WebView2 Runtime. Boards and history are stored under `%LOCALAPPDATA%\CraftSketchDesktop`. Installing an update keeps those files.
 
@@ -86,7 +87,7 @@ npm.cmd run verify:bridge
 
 Run `verify:ink` on an idle interactive Windows desktop. It briefly moves the mouse over its own windows and tests restart and recovery in an isolated profile. `verify:ink-storage` checks autosave and recovery without opening windows or moving the pointer.
 
-The build produces `dist\Rillboard.exe` and `dist\Rillboard Windows.zip`. The Windows app embeds the drawing workspace and fonts for offline use.
+The build needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`) and produces `dist\Rillboard-Setup.exe` (the setup wizard, from `windows/installer.iss`), `dist\Rillboard.exe` and `dist\Rillboard Windows.zip`. The Windows app embeds the drawing workspace and fonts for offline use.
 
 The Linux packages build on Linux or macOS with Node.js 18 or later, Python 3 and `tar`. `npm run build:linux` writes `dist/rillboard-linux.tar.gz` and `dist/rillboard.deb`; copy both into `downloads/` to publish them on the download page.
 

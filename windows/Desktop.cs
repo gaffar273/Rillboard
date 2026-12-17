@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Rillboard")]
 [assembly: AssemblyProduct("Rillboard")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.3.1.0")]
 
 // Minimal interop for Microsoft's documented, stable WebView2 COM interfaces.
 // Unused methods retain their ABI slots; they are never invoked.

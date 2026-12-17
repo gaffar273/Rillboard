@@ -491,6 +491,93 @@
     flush();
     return `<g data-pressure-ink="true" fill="none" stroke="${stroke}" stroke-linecap="round" stroke-linejoin="round">${paths.join('')}</g>`;
   }
+  // Turn raw pen samples into an evenly spaced, curvature-continuous centerline.
+  // Straight lines between sparse samples turn a fast loop into a polygon, so
+  // the samples are joined with a centripetal Catmull-Rom spline (it passes
+  // through every sample, reaches reversal tips and never overshoots into
+  // loops), resampled by arc length and lightly Gaussian-smoothed to remove
+  // digitizer jitter. Endpoints are pinned to where the pen went down and up.
+  function smoothCenterline(raw, size) {
+    const minGap = clamp(size * .75, 1, 3), step = clamp(size * .3, .4, 1.5), sigma = clamp(size * .45, .6, 2);
+    const pressure = p => Number.isFinite(p[2]) ? p[2] : .5;
+    const kept = [raw[0]];
+    for (let i = 1; i < raw.length; i++) {
+      const p = raw[i], last = kept.at(-1);
+      if (Math.hypot(p[0]-last[0], p[1]-last[1]) >= minGap) kept.push(p);
+      else if (i === raw.length-1) {
+        if (kept.length > 1) kept[kept.length-1] = p;
+        else if (p[0] !== last[0] || p[1] !== last[1]) kept.push(p);
+      }
+    }
+    if (kept.length < 3) return kept.map(p => [p[0], p[1], pressure(p)]);
+    // A pen that doubles back (the stem of an n or r) makes a cusp; smoothing
+    // must not cross it or the tip is pulled short.
+    const breaks = [0];
+    const dense = [[kept[0][0], kept[0][1], pressure(kept[0])]];
+    for (let i = 0; i < kept.length-1; i++) {
+      if (i > 0) {
+        const a = kept[i-1], p = kept[i], b = kept[i+1];
+        const ux = p[0]-a[0], uy = p[1]-a[1], vx = b[0]-p[0], vy = b[1]-p[1];
+        if (ux*vx + uy*vy < -.5 * Math.hypot(ux,uy) * Math.hypot(vx,vy)) breaks.push(dense.length-1);
+      }
+      const p1 = kept[i], p2 = kept[i+1];
+      const p0 = kept[i-1] || [2*p1[0]-p2[0], 2*p1[1]-p2[1]];
+      const p3 = kept[i+2] || [2*p2[0]-p1[0], 2*p2[1]-p1[1]];
+      const l1 = Math.hypot(p1[0]-p0[0], p1[1]-p0[1]), l2 = Math.hypot(p2[0]-p1[0], p2[1]-p1[1]), l3 = Math.hypot(p3[0]-p2[0], p3[1]-p2[1]);
+      if (l2 < 1e-6) continue;
+      const d1 = Math.sqrt(l1), d2 = Math.sqrt(l2), d3 = Math.sqrt(l3);
+      // Bezier form of the centripetal (alpha = 1/2) Catmull-Rom segment.
+      let b1x = p1[0], b1y = p1[1], b2x = p2[0], b2y = p2[1];
+      if (d1 > 1e-6) {
+        const m = 2*l1 + 3*d1*d2 + l2, s = 3*d1*(d1+d2);
+        b1x = (l1*p2[0] - l2*p0[0] + m*p1[0]) / s; b1y = (l1*p2[1] - l2*p0[1] + m*p1[1]) / s;
+      }
+      if (d3 > 1e-6) {
+        const m = 2*l3 + 3*d3*d2 + l2, s = 3*d3*(d3+d2);
+        b2x = (l3*p1[0] - l2*p3[0] + m*p2[0]) / s; b2y = (l3*p1[1] - l2*p3[1] + m*p2[1]) / s;
+      }
+      const hull = Math.hypot(b1x-p1[0], b1y-p1[1]) + Math.hypot(b2x-b1x, b2y-b1y) + Math.hypot(p2[0]-b2x, p2[1]-b2y);
+      const n = Math.max(1, Math.min(256, Math.ceil(hull / step)));
+      const q1 = pressure(p1), q2 = pressure(p2);
+      for (let j = 1; j <= n; j++) {
+        const t = j / n, u = 1 - t, w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
+        dense.push([w0*p1[0] + w1*b1x + w2*b2x + w3*p2[0], w0*p1[1] + w1*b1y + w2*b2y + w3*p2[1], q1 + (q2-q1)*t]);
+      }
+    }
+    breaks.push(dense.length-1);
+    const reach = Math.ceil(3 * sigma / step), weights = [];
+    for (let k = 0; k <= reach; k++) weights.push(Math.exp(-((k*step) ** 2) / (2*sigma*sigma)));
+    const result = [dense[0]];
+    for (let piece = 1; piece < breaks.length; piece++) {
+      // Resample at a fixed arc length so the smoothing kernel has a true scale.
+      const from = breaks[piece-1], to = breaks[piece], even = [dense[from]];
+      if (from === to) continue;
+      let carry = 0;
+      for (let i = from+1; i <= to; i++) {
+        const a = dense[i-1], b = dense[i], length = Math.hypot(b[0]-a[0], b[1]-a[1]);
+        let at = step - carry;
+        while (at <= length) {
+          const t = at / length;
+          even.push([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]);
+          at += step;
+        }
+        carry = length - (at - step);
+      }
+      if (carry > step * .35 || even.length < 2) even.push(dense[to]);
+      else even[even.length-1] = dense[to];
+      for (let i = 1; i < even.length; i++) {
+        const r = Math.min(reach, i, even.length-1-i);
+        if (!r) { result.push(even[i]); continue; }
+        let x = 0, y = 0, q = 0, total = 0;
+        for (let k = -r; k <= r; k++) {
+          const w = weights[Math.abs(k)], s = even[i+k];
+          x += w*s[0]; y += w*s[1]; q += w*s[2]; total += w;
+        }
+        result.push([x/total, y/total, q/total]);
+      }
+    }
+    return result;
+  }
   // Build one continuous silhouette so pressure changes cannot leave seams.
   function handwritingSvg(e, stroke) {
     const pencil = e.penStyle === 'pencil';
@@ -503,31 +590,24 @@
       const radius = size * (.5 + thinning * ((first[2] ?? .5) - .5));
       return `<circle cx="${e.x+first[0]}" cy="${e.y+first[1]}" r="${radius}" ${attributes}/>`;
     }
-    // Sparse tablet reports can jump over an entire letter stem. Give the
-    // outline builder intermediate tangents before it rounds a reversal.
-    // Smooth small lateral deviations while keeping endpoints, pressure and sharp turns.
-    const points = e.smoothInk ? e.points.map((p,i,raw) => {
-      if (!i || i === raw.length-1) return p;
-      const a=raw[i-1], b=raw[i+1], ux=p[0]-a[0], uy=p[1]-a[1], vx=b[0]-p[0], vy=b[1]-p[1];
-      if (ux*vx+uy*vy <= 0) return p;
-      const left=Math.hypot(ux,uy), right=Math.hypot(vx,vy), t=left/(left+right);
-      const dx=(b[0]-a[0])*t-ux, dy=(b[1]-a[1])*t-uy;
-      const weight=Math.min(.5, size*.18/(Math.hypot(dx,dy)||1));
-      return [p[0]+weight*dx, p[1]+weight*dy, ...p.slice(2)];
-    }) : e.points;
-    const samples = [first];
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i-1], b = points[i];
-      const dx = b[0]-a[0], dy = b[1]-a[1];
-      const steps = Math.min(32, Math.ceil(Math.hypot(dx,dy) / Math.max(2,size)));
-      for (let j = 1; j < steps; j++) {
-        const t = j / steps;
-        samples.push([a[0]+dx*t, a[1]+dy*t, (a[2]??.5)*(1-t)+(b[2]??.5)*t]);
+    let samples;
+    if (e.smoothInk) samples = smoothCenterline(e.points, size);
+    else {
+      // Strokes saved before smoothInk keep their original straight-line fill-in.
+      samples = [first];
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i-1], b = e.points[i];
+        const dx = b[0]-a[0], dy = b[1]-a[1];
+        const steps = Math.min(32, Math.ceil(Math.hypot(dx,dy) / Math.max(2,size)));
+        for (let j = 1; j < steps; j++) {
+          const t = j / steps;
+          samples.push([a[0]+dx*t, a[1]+dy*t, (a[2]??.5)*(1-t)+(b[2]??.5)*t]);
+        }
+        samples.push(b);
       }
-      samples.push(b);
     }
     const outline = ink.getStroke(samples, {
-      size, thinning, simulatePressure: !measured, streamline: .45, smoothing: .55, last: true
+      size, thinning, simulatePressure: !measured, streamline: e.smoothInk ? .12 : .45, smoothing: .55, last: true
     });
     const coord = n => Math.round(n * 100) / 100;
     const midpoint = (a, b) => `${coord((a[0]+b[0])/2)} ${coord((a[1]+b[1])/2)}`;

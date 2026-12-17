@@ -110,7 +110,31 @@ test('new handwriting smooths small deviations while preserving dots, reversals 
   assert.deepEqual(smooth.points,points);
   const [reopened] = B.parseScene({elements:[smooth]}).elements;
   assert.equal(B.elementSvg(smooth),B.elementSvg(reopened));
-  for (const samples of [[[0,0]],[[0,0],[4,0],[0,0]],[[0,0],[3,0],[6,0]]]) {
-    assert.equal(B.elementSvg({...pen,points:samples}), B.elementSvg({...smooth,points:samples}));
+  assert.equal(B.elementSvg({...pen,points:[[0,0]]}), B.elementSvg({...smooth,points:[[0,0]]}));
+  const extent = samples => {
+    const coords = [...B.elementSvg({...smooth,points:samples}).matchAll(/[MQ ](-?[\d.]+) (-?[\d.]+)/g)];
+    const xs = coords.map(m => +m[1]), ys = coords.map(m => +m[2]);
+    return {left:Math.min(...xs), right:Math.max(...xs), top:Math.min(...ys), bottom:Math.max(...ys)};
+  };
+  // A retraced stem still reaches its tip, and a straight stroke stays straight.
+  for (const samples of [[[0,0],[4,0],[0,0]],[[0,0],[3,0],[6,0]]]) {
+    const box = extent(samples);
+    assert.ok(box.right >= Math.max(...samples.map(p => p[0])) + 1, JSON.stringify(box));
+    assert.ok(box.left <= -1 && box.top > -2.5 && box.bottom < 2.5, JSON.stringify(box));
+  }
+});
+
+test('smooth handwriting turns sparse fast loops into curves instead of polygons', () => {
+  // Seven samples around a 10px loop: straight joins would leave visible corners.
+  const points = Array.from({length:8}, (_,i) => [10*Math.cos(i*Math.PI/3.5), 10*Math.sin(i*Math.PI/3.5), .5]);
+  const svg = B.elementSvg(B.sanitizeElement({type:'pencil',points,strokeWidth:1.5,smoothInk:true}));
+  // Away from the pen-down and pen-up caps, both edges of the ink stay on a circle
+  // (straight joins put the inner edge on a heptagon, 2px out of round).
+  const radii = [...svg.matchAll(/Q(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)/g)].map(m => [+m[3], +m[4]])
+    .filter(([x,y]) => { const a = (Math.atan2(y,x) + 2*Math.PI) % (2*Math.PI); return a > .8 && a < 5.4; })
+    .map(p => Math.hypot(...p));
+  for (const edge of [radii.filter(r => r > 10), radii.filter(r => r < 10)]) {
+    assert.ok(edge.length > 10);
+    assert.ok(Math.max(...edge) - Math.min(...edge) < .4, `${Math.min(...edge)}..${Math.max(...edge)}`);
   }
 });

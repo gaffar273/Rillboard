@@ -28,7 +28,6 @@ async function request(method,params={},options={}){
   const input=path.join(directory,id+'.request.json'),output=path.join(directory,id+'.response.json'),temporary=input+'.tmp';
   const timeout=options.timeout||20000;
   const body=JSON.stringify({session:connected.session,expires:Date.now()+timeout,method,params,origin:options.origin||{source:'local',client:'command line'}});
-  if(Buffer.byteLength(body)>2*1024*1024)throw new Error('Request exceeds 2 MB. Send smaller steps.');
   await fs.writeFile(temporary,body,{flag:'wx'});await fs.rename(temporary,input);
   try{
     const until=Date.now()+timeout;

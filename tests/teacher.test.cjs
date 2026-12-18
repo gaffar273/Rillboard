@@ -26,3 +26,13 @@ test('MCP initializes, lists real drawing tools, and rejects unknown methods',as
   assert.equal((await call('arbitrary')).error.code,-32601);
   assert.equal(await handle({jsonrpc:'2.0',method:'notifications/initialized'}),null);
 });
+test('long lessons retain all steps, objects and corrections',()=>{
+  const steps=Array.from({length:251},(_,i)=>({caption:'Step '+i,actions:[]}));
+  steps[0].actions=Array.from({length:1002},(_,i)=>({op:'add',element:{...box,id:'shape_'+i}}));
+  steps[250].actions=Array.from({length:4001},(_,i)=>({op:'update',id:'shape_0',changes:{x:i}}));
+  const result=compile({title:'Long lesson',steps});
+  assert.equal(result.frames.length,252);
+  assert.equal(result.frames[1][0].x,10);
+  assert.equal(result.frames.at(-1).length,1002);
+  assert.equal(result.frames.at(-1)[0].x,4000);
+});

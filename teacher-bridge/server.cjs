@@ -36,25 +36,25 @@ const element={type:'object',description:'Editable drawing element. Use unique s
   stroke:{type:'string',description:'Hex color, for example #1971c2.'},fill:{type:'string'},fillStyle:{enum:['solid','hachure']},strokeWidth:{type:'number'},rough:{type:'number'},opacity:{type:'number'},dash:{enum:['solid','dashed','dotted']},
   points:{type:'array',items:{type:'array',items:{type:'number'},minItems:2,maxItems:2}},src:{type:'string',description:'Image data URL, PNG/JPEG/WebP/GIF only.'}
 },required:['id','type','x','y'],additionalProperties:false};
-const step={...object({caption:{type:'string',maxLength:4000},pageBreak:{type:'boolean',description:'Continue in a fresh section BELOW all existing work; local y coordinates start on that section. Earlier pages remain on the board.'},durationMs:{type:'number',minimum:500,maximum:60000},focus:{type:'array',items:{type:'string'}},pointer:{...object({x:{type:'number'},y:{type:'number'}}),required:['x','y']},actions:{type:'array',maxItems:200,items:{oneOf:[
+const step={...object({caption:{type:'string'},pageBreak:{type:'boolean',description:'Continue in a fresh section BELOW all existing work; local y coordinates start on that section. Earlier pages remain on the board.'},durationMs:{type:'number',exclusiveMinimum:0},focus:{type:'array',items:{type:'string'}},pointer:{...object({x:{type:'number'},y:{type:'number'}}),required:['x','y']},actions:{type:'array',items:{oneOf:[
   {...object({op:{const:'add'},element}),required:['op','element']},
   {...object({op:{const:'update'},id:{type:'string'},changes:{type:'object',description:'Changed drawing properties; id and type remain unchanged.'}}),required:['op','id','changes']},
   {...object({op:{const:'remove'},id:{type:'string'}}),required:['op','id']}
 ]}}}),required:['caption','actions']};
-const question={...object({prompt:{type:'string',minLength:1,maxLength:1000},hint:{type:'string',maxLength:1000}}),required:['prompt']};
+const question={...object({prompt:{type:'string',minLength:1},hint:{type:'string'}}),required:['prompt']};
 step.properties.question=question;
 const turnId={type:'string',maxLength:80};
 const string={type:'string'},number={type:'number'};
-const graph={...object({expression:{type:'string',maxLength:2000,description:'One equation per line.'},xmin:number,xmax:number,ymin:number,ymax:number,
+const graph={...object({expression:{type:'string',description:'One equation per line.'},xmin:number,xmax:number,ymin:number,ymax:number,
   step:number,xLabel:string,yLabel:string,highlight:{type:'integer',minimum:0,description:'Curve index, starting at zero.'}}),required:['expression']};
 const tools=[
   {name:'teacher_start',description:'Start a new chat with title and empty steps. An existing key resumes its board.',inputSchema:{
-    ...object({conversationId,title:{type:'string',minLength:1,maxLength:100},steps:{type:'array',maxItems:200,items:{type:'object',description:'Saved step with caption and actions. Use [] for live teaching.'}},boardId:{type:'string',description:'Legacy board id from this chat history only.'}}),required:['title','steps']}},
+    ...object({conversationId,title:{type:'string',minLength:1},steps:{type:'array',items:{type:'object',description:'Saved step with caption and actions. Use [] for live teaching.'}},boardId:{type:'string',description:'Legacy board id from this chat history only.'}}),required:['title','steps']}},
   {name:'teacher_read',description:'Read before continuing or retrying. Returns nextY and the oldest waiting studentTurn. Default context is bounded.',annotations:{readOnlyHint:true},
     inputSchema:object({conversationId,turnId,detail:{enum:['focused','compact','full'],description:'Compact lists all objects. Full also includes strokes, styles and images.'}})},
   {name:'teacher_step',description:'Write notes, a graph, or drawing actions. Add a question to pause for practice. For a studentTurn use reply alone.',
-    inputSchema:{...object({...step.properties,conversationId,notes:{type:'array',minItems:1,maxItems:12,items:{type:'string',maxLength:2000}},
-      graph,reply:{...object({turnId,text:{type:'string',maxLength:2000}}),required:['turnId','text']}}),required:['conversationId']}},
+    inputSchema:{...object({...step.properties,conversationId,notes:{type:'array',minItems:1,items:{type:'string'}},
+      graph,reply:{...object({turnId,text:{type:'string'}}),required:['turnId','text']}}),required:['conversationId']}},
   {name:'teacher_control',description:'Review saved writing or detach for editing.',inputSchema:{...object({conversationId,command:{enum:['play','pause','next','back','restart','detach']}}),required:['conversationId','command']}},
   {name:'teacher_snapshot',description:'Inspect layout. With turnId, get the student’s saved crop when hasCrop is true.',annotations:{readOnlyHint:true},inputSchema:{...object({conversationId,turnId}),required:['conversationId']}}
 ];
@@ -118,5 +118,5 @@ module.exports={handle,tools};
 if(require.main===module){
   const lines=readline.createInterface({input:process.stdin,crlfDelay:Infinity});let queue=Promise.resolve();
   const send=value=>{if(value)process.stdout.write(JSON.stringify(value)+'\n');};
-  lines.on('line',line=>{queue=queue.then(async()=>{let parsed;try{if(Buffer.byteLength(line)>2*1024*1024)throw new Error();parsed=JSON.parse(line);}catch{send({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid JSON or oversized message'}});return;}send(await handle(parsed));}).catch(e=>{process.stderr.write(e.message+'\n');});});
+  lines.on('line',line=>{queue=queue.then(async()=>{let parsed;try{parsed=JSON.parse(line);}catch{send({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid JSON'}});return;}send(await handle(parsed));}).catch(e=>{process.stderr.write(e.message+'\n');});});
 }

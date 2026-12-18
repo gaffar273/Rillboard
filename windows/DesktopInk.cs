@@ -267,7 +267,6 @@ internal sealed partial class DesktopInk {
         editing = args.Removed.Count > 0;
         history.RemoveRange(position + 1, history.Count - position - 1);
         history.Add(new StrokeCollection(canvas.Strokes));
-        if (history.Count > 51) history.RemoveAt(0);
         position = history.Count - 1;
         UpdateHistoryButtons();
         ScheduleSave();

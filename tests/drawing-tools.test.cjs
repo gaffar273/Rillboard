@@ -28,7 +28,9 @@ test('advanced functions, piecewise branches, and graph modes produce finite edi
   }
   const circle=B.graph({mode:'implicit',expression:'x^2+y^2=25'}).filter(e=>e.type==='pencil');
   for(const e of circle)for(const [px,py] of e.points){const x=px/600*20-10,y=10-py/400*20;assert.ok(Math.abs(x*x+y*y-25)<.02);}
-  assert.throws(()=>B.graph({expression:Array(9).fill('x').join('\n')}));
+  const many=B.graph({expression:Array(12).fill('x').join('\n')}).filter(e=>e.plotCurve);
+  assert.equal(many.length,12);
+  assert.ok(many.every(e=>e.stroke));
 });
 test('lasso follows a diamond outline, selects crossing strokes, and excludes distant objects',()=>{
   const diamond=B.sanitizeElement({type:'diamond',x:0,y:0,w:100,h:100});
@@ -53,7 +55,7 @@ test('graph curves follow coordinates and separate reciprocal asymptotes',()=>{
   assert.equal(inverse.length,2);
   assert.ok(inverse.every(e=>e.points.every(p=>p[0]<300)||e.points.every(p=>p[0]>300)));
   assert.equal(B.graph({}).filter(e=>e.type==='pencil').length,0);
-  assert.throws(()=>B.graph({step:1e-15}));assert.throws(()=>B.graph({xmin:10,xmax:1}));
+  assert.ok(B.graph({step:1e-15}).length < 1200);assert.throws(()=>B.graph({step:0}));assert.throws(()=>B.graph({xmin:10,xmax:1}));
 });
 test('rotation preserves hit detection, lasso bounds, export and saving',()=>{
   const e=B.sanitizeElement({type:'rectangle',x:0,y:0,w:100,h:20});

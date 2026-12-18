@@ -1,4 +1,5 @@
 * text=auto
 *.cmd text eol=crlf
+android/gradlew text eol=lf
 *.woff2 binary
 *.dll binary

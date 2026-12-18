@@ -19,8 +19,8 @@ window.installGPTTeaching = function () {
       <details id="teacher-usage"><summary>Lesson usage</summary><dl id="teacher-usage-figures"></dl></details>
       <details id="teacher-options"><summary>Lesson files</summary><div class="teacher-secondary"><button id="teacher-import">Open lesson</button><button id="teacher-export">Save lesson</button></div></details><input id="teacher-file" type="file" accept=".json" hidden>
     </aside><section id="teacher-dock" aria-label="Classroom" hidden><div class="teacher-heading"><span class="teacher-kicker" id="teacher-speaker">Teacher</span><button id="teacher-notes-close" aria-label="Minimize classroom">×</button></div><p id="teacher-caption" aria-live="polite"></p>
-      <form id="teacher-practice" hidden><label id="teacher-question" for="teacher-answer"></label><div class="teacher-answer-row"><input id="teacher-answer" maxlength="2000" placeholder="Your answer" autocomplete="off"><button type="submit">Submit answer</button><button type="button" id="teacher-hint-button">Hint</button><button type="button" id="teacher-draw-answer">Draw it</button></div><p id="teacher-hint" hidden></p></form>
-      <form id="teacher-ask" hidden><label for="teacher-message">Ask your teacher</label><div class="teacher-answer-row"><input id="teacher-message" maxlength="2000" placeholder="What would you like to understand?" autocomplete="off"><button type="submit" class="primary">Ask teacher</button></div><div class="teacher-attachment"><button type="button" id="teacher-point">Point on board</button><span id="teacher-target" role="status"></span></div></form>
+      <form id="teacher-practice" hidden><label id="teacher-question" for="teacher-answer"></label><div class="teacher-answer-row"><input id="teacher-answer" placeholder="Your answer" autocomplete="off"><button type="submit">Submit answer</button><button type="button" id="teacher-hint-button">Hint</button><button type="button" id="teacher-draw-answer">Draw it</button></div><p id="teacher-hint" hidden></p></form>
+      <form id="teacher-ask" hidden><label for="teacher-message">Ask your teacher</label><div class="teacher-answer-row"><input id="teacher-message" placeholder="What would you like to understand?" autocomplete="off"><button type="submit" class="primary">Ask teacher</button></div><div class="teacher-attachment"><button type="button" id="teacher-point">Point on board</button><span id="teacher-target" role="status"></span></div></form>
       <div class="teacher-delivery"><span id="teacher-answer-status" role="status"></span><button id="teacher-copy" hidden>Copy chat prompt</button><button id="teacher-reference" hidden>Show original mark</button></div>
     </section><div id="teacher-scroll" role="scrollbar" aria-label="Position in board" aria-controls="canvas" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden><div></div></div><span id="teacher-scroll-thumb" class="board-scroll-thumb" hidden></span>
     <nav id="teacher-navigation" hidden aria-label="Lesson navigation"><button id="teacher-up" aria-label="Earlier writing">↑</button><button id="teacher-down" aria-label="Later writing">↓</button><button id="teacher-latest">Latest writing</button><button id="teacher-notes" aria-expanded="true">Lesson</button><button id="teacher-ask-open">Ask teacher</button></nav>`);
@@ -236,13 +236,13 @@ window.installGPTTeaching = function () {
     return Math.max(160, $('#canvas').clientWidth-area.left-area.right-16);
   }
   function layoutNotes(notes,items,maxWidth=writingWidth()){
-    if(!Array.isArray(notes)||!notes.length||notes.length>12)throw new Error('Send 1 to 12 notes.');
+    if(!Array.isArray(notes)||!notes.length)throw new Error('Send at least one note.');
     const width=maxWidth, columns=width>=720&&notes.length>1?2:1;
     const cell=(width-32*(columns-1))/columns;
     const actions=[];
     let top=items.length?Math.ceil(core.bottom(items))+64:20,rowHeight=0;
     for(const [i,text] of notes.entries()){
-      if(typeof text!=='string'||!text.trim()||text.length>2000)throw new Error('Each note needs 1 to 2000 characters.');
+      if(typeof text!=='string'||!text.trim())throw new Error('Each note needs text.');
       const e={id:'note_'+crypto.randomUUID(),type:'text',x:8+(i%columns)*(cell+32),y:top,fontSize:24,text:''};
       const lines=[];
       for(const paragraph of text.split('\n')){
@@ -288,7 +288,7 @@ window.installGPTTeaching = function () {
       replyTurn=turns.find(t=>t.id===turnId);
       if(!replyTurn)throw Error('Question not found on this board.');
       if(replyTurn.answeredAt)return receipt();
-      if(typeof text!=='string'||!text.trim()||text.length>2000)throw Error('A reply needs 1 to 2,000 characters.');
+      if(typeof text!=='string'||!text.trim())throw Error('A reply needs text.');
       const bounds=replyTurn.context.bounds;
       const actions=layoutNotes([text],current,bounds?Math.min(320,writingWidth()):writingWidth());
       const note=actions[0].element;
@@ -297,12 +297,12 @@ window.installGPTTeaching = function () {
       step={caption:'',actions,replyTo:turnId,layoutVersion:2,pageTop:compiled.lesson.steps.at(-1)?.pageTop||0};
     }else if(step.graph){
       const {expression,xmin,xmax,ymin,ymax,step:spacing,xLabel,yLabel,highlight}=step.graph;
-      if(typeof expression!=='string'||!expression.trim()||expression.length>2000)throw Error('A graph needs an expression of up to 2,000 characters.');
+      if(typeof expression!=='string'||!expression.trim())throw Error('A graph needs an expression.');
       const graph=B.graph({expression,xmin,xmax,ymin,ymax,step:spacing,x:64,y:core.bottom(current)+128,
         width:Math.max(80,Math.min(620,writingWidth()-148)),height:260,quality:600});
       const axes=graph.filter(e=>e.type==='text');
-      if(xLabel)axes.find(e=>e.text==='x').text=String(xLabel).slice(0,48);
-      if(yLabel)axes.find(e=>e.text==='y').text=String(yLabel).slice(0,48);
+      if(xLabel)axes.find(e=>e.text==='x').text=String(xLabel);
+      if(yLabel)axes.find(e=>e.text==='y').text=String(yLabel);
       const curves=graph.filter(e=>e.plotCurve);
       const colors=[...new Set(curves.map(e=>e.stroke))];
       for(const curve of curves)if(curve.stroke===colors[highlight])curve.strokeWidth=4;
@@ -513,7 +513,7 @@ window.installGPTTeaching = function () {
   $('#teacher-speed').onchange=()=>{if(playing){pause();play();}};$('#teacher-voice').onchange=()=>{if(!$('#teacher-voice').checked)window.speechSynthesis?.cancel();};
   if(!window.speechSynthesis){$('#teacher-voice').disabled=true;$('#teacher-voice').parentElement.title='Read aloud is unavailable in this Windows runtime.';}
   $('#teacher-import').onclick=()=>$('#teacher-file').click();
-  $('#teacher-file').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024)throw new Error('Lesson files must be under 2 MB.');start(JSON.parse(await file.text()));}catch(e){error(e);}finally{e.target.value='';}};
+  $('#teacher-file').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;start(JSON.parse(await file.text()));}catch(e){error(e);}finally{e.target.value='';}};
   $('#teacher-export').onclick=safe(()=>{
     const text=JSON.stringify(compiled.lesson,null,2);
     if(window.chrome?.webview){const bytes=new TextEncoder().encode(text);let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));window.chrome.webview.postMessage(JSON.stringify({type:'save',id:'teacher-lesson',name:compiled.lesson.title.replace(/[^\w -]/g,'')+'.lesson.json',base64:btoa(binary)}));}

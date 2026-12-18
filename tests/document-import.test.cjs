@@ -16,9 +16,11 @@ test('documents are recognised by name or type, and old .doc files are told apar
   assert.equal(D.kind(null), null);
 });
 
-test('a page range stays inside the document and one import', () => {
+test('a page range is bounded only by the document', () => {
+  assert.deepEqual(D.pageRange(1, 2500, 2500), {first:1, last:2500});
+  assert.equal(D.pageBreaks([], 1050000, 1000).length, 1050);
   assert.deepEqual(D.pageRange(1, 5, 12), {first:1, last:5});
-  assert.deepEqual(D.pageRange(3, 99, 40), {first:3, last:22});
+  assert.deepEqual(D.pageRange(3, 99, 40), {first:3, last:40});
   assert.deepEqual(D.pageRange(9, 2, 12), {first:9, last:9});
   assert.deepEqual(D.pageRange(0, -4, 3), {first:1, last:1});
   assert.deepEqual(D.pageRange('', 'x', 8), {first:1, last:8});

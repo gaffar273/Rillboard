@@ -6,7 +6,6 @@
   // Turns a PDF or Word document into page images the board can hold. The
   // reader libraries in vendor/ load on first use, so the board starts as fast
   // as before, and everything runs on this device.
-  const MAX_PAGES=20, MAX_BYTES=50*1024*1024;
   // Rendered width of one page in pixels. Pages are stored inside the board,
   // so this trades sharpness against how many pages a device can keep.
   const PAGE_PIXELS=1100;
@@ -20,23 +19,24 @@
     return null;
   }
 
-  // Clamp a requested page range to the document and to one import's limit.
-  function pageRange(from,to,count,max=MAX_PAGES){
+  // Clamp a requested page range to the actual document.
+  function pageRange(from,to,count){
     const whole=value=>Number.isFinite(Number(value))?Math.floor(Number(value)):NaN;
     let first=whole(from), last=whole(to);
     if(Number.isNaN(first))first=1;
     if(Number.isNaN(last))last=count;
     first=Math.min(Math.max(1,first),count);
-    last=Math.min(Math.max(first,last),count,first+max-1);
+    last=Math.min(Math.max(first,last),count);
     return {first,last};
   }
 
   // Split a tall column into page slices without cutting through a block.
   // blocks are {top,bottom} in column pixels; a block taller than a page is cut.
   function pageBreaks(blocks,total,pageHeight){
+    if(!(pageHeight>0&&Number.isFinite(total)))throw Error('Invalid document dimensions.');
     const slices=[];
     let start=0;
-    while(start<total&&slices.length<1000){
+    while(start<total){
       let cut=start+pageHeight;
       if(cut>=total){slices.push([start,total]);break;}
       for(let moved=true;moved;){
@@ -157,7 +157,7 @@
 .sheet>:first-child{margin-top:0}.sheet ul,.sheet ol{margin:0 0 12px;padding-left:28px}.sheet li{margin:0 0 4px}.sheet img{max-width:100%;height:auto}.sheet table{border-collapse:collapse;width:100%;margin:0 0 12px}.sheet td,.sheet th{border:1px solid #868e96;padding:6px 8px;vertical-align:top;text-align:left}
 .sheet .link{color:#1971c2;text-decoration:underline}.sheet pre{white-space:pre-wrap;font:14px/1.45 monospace}.sheet blockquote{margin:0 0 12px;padding-left:14px;border-left:3px solid #ced4da}`;
 
-  async function wordPages(buffer,max=MAX_PAGES,progress=()=>{}){
+  async function wordPages(buffer,progress=()=>{}){
     await loadScript('vendor/mammoth.browser.min.js');
     let html;
     try{html=(await globalThis.mammoth.convertToHtml({arrayBuffer:buffer})).value;}
@@ -193,8 +193,8 @@
       picture.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
       await picture.decode();
       const scale=PAGE_PIXELS/SHEET.width, out=[];
-      for(const [index,[start,end]] of slices.slice(0,max).entries()){
-        progress(index+1,Math.min(slices.length,max));
+      for(const [index,[start,end]] of slices.entries()){
+        progress(index+1,slices.length);
         await pause();
         // Full sheets, except a last page that is cut to its text.
         const height=index===slices.length-1?end-start+2*SHEET.margin:SHEET.height;
@@ -210,5 +210,5 @@
     }finally{host.remove();}
   }
 
-  return {MAX_PAGES,MAX_BYTES,kind,pageRange,pageBreaks,layout,openPdf,wordPages};
+  return {kind,pageRange,pageBreaks,layout,openPdf,wordPages};
 });

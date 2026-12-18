@@ -109,11 +109,13 @@ internal sealed partial class DesktopInk {
         bool saving = dirty || pending != null;
         var status = (TextBlock)tools.FindName("Status");
         status.Text = failed ? "Save failed" : saving ? "Saving…" : store.Unreadable ? "Read failed" : store.Recovered ? "Recovered" : "Saved";
+        status.Visibility = failed || saving || store.Unreadable || store.Recovered ? Visibility.Visible : Visibility.Collapsed;
         status.Foreground = failed || store.Unreadable ? Brushes.Firebrick : saving ? Brushes.SlateGray : Brushes.SeaGreen;
         ((TextBlock)tools.FindName("PageLabel")).Text = "Page " + store.Current + "  ▸";
-        ((TextBlock)tools.FindName("SaveDetails")).Text = "Page " + store.Current + " of " + store.Count + "  ·  " +
-            (failed ? saveError : saving ? "Saving locally…" : store.Unreadable ? "Could not load this page. The damaged file is preserved." :
-            store.Recovered ? "Restored the backup" : "Saved on this device");
+        string detail = failed ? saveError : saving ? "Saving…" : store.Unreadable ? "Could not load this page. The damaged file is preserved." :
+            store.Recovered ? "Restored the backup" : "";
+        ((TextBlock)tools.FindName("SaveDetails")).Text = "Page " + store.Current + " of " + store.Count +
+            (detail.Length == 0 ? "" : "  ·  " + detail);
         ButtonFor("PrevPage").IsEnabled = store.Current > 1;
         ButtonFor("NextPage").IsEnabled = store.Current < store.Count;
         ButtonFor("RetrySave").Visibility = failed ? Visibility.Visible : Visibility.Collapsed;

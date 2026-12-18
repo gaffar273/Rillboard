@@ -10,20 +10,19 @@
     if(!Number.isFinite(margin)||margin<0||margin>50)throw Error('Choose a margin from 0 to 50 mm.');
     const bounds=B.union(elements);
     if(!bounds)throw Error('Draw something before exporting.');
-    const pad=Math.max(3,...elements.map(e=>(e.strokeWidth||1)*1.6+2));
+    const pad=elements.reduce((p,e)=>Math.max(p,(e.strokeWidth||1)*1.6+2),3);
     const width=bounds.w+2*pad,height=width*(h-2*margin)/(w-2*margin);
     return {w,h,margin,x:bounds.x-pad,y:bounds.y-pad,width,height,count:Math.max(1,Math.ceil((bounds.h+2*pad)/height))};
   }
   function pageNumbers(value,count){
+    if(!Number.isSafeInteger(count)||count<1)throw Error('Invalid paper dimensions.');
     const spans=value.trim()?value.split(','):[`1-${count}`];
     const pages=new Set();
     for(const span of spans){
       const m=/^\s*(\d+)\s*(?:[-–]\s*(\d+)\s*)?$/.exec(span);
       const first=Number(m?.[1]),last=Number(m?.[2]||first);
       if(!m||first<1||last<first||last>count)throw Error(`Choose pages between 1 and ${count}.`);
-      if(last-first>=500)throw Error('Export up to 500 pages at a time using the page range.');
       for(let n=first;n<=last;n++)pages.add(n);
-      if(pages.size>500)throw Error('Export up to 500 pages at a time using the page range.');
     }
     return [...pages].sort((a,b)=>a-b);
   }

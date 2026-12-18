@@ -29,5 +29,6 @@ test('paper proportions, margins, negative origins and selected page ranges',()=
   assert.ok(Math.abs(p.height/p.width-273/186)<1e-10);assert.equal(p.count,4);
   assert.ok(pdf.layout(items,'A4',true,12).count>p.count);
   assert.deepEqual(pdf.pageNumbers('3–4, 1, 3',4),[1,3,4]);
+  assert.equal(pdf.pageNumbers('', 2501).length,2501);
   for(const range of ['0','5','2-1','a','1,'])assert.throws(()=>pdf.pageNumbers(range,4));
 });

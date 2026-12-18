@@ -28,7 +28,7 @@
       elements = parsed.elements; background = parsed.background;
       if (data.theme === 'dark') theme = 'dark';
       if (data.view) view = {x:B.num(data.view.x),y:B.num(data.view.y),zoom:B.clamp(B.num(data.view.zoom,1),.1,5)};
-      if (typeof data.name === 'string') documentName = data.name.slice(0,100);
+      if (typeof data.name === 'string') documentName = data.name;
     }
   } catch { storageAvailable = false; }
   const workspaceScene = () => ({elements:packedElements(true),background,view,name:documentName});
@@ -44,13 +44,11 @@
   const snapshot = () => JSON.stringify({elements:packedElements(),background});
   function commit(before, changedShape = null) {
     const entry=changedShape?{addedId:changedShape.id}:before;
-    if(changedShape || before !== snapshot()) { past.push(entry); if (past.length > 100) past.shift(); future = []; }
+    if(changedShape || before !== snapshot()) { past.push(entry); future = []; }
     render(changedShape); scheduleSave();
   }
   function scheduleSave() {
     clearTimeout(saveTimer);
-    $('#save-state').classList.add('visible');
-    $('#save-state span:last-child').textContent = 'Saving…';
     saveTimer = setTimeout(saveLocal,350);
   }
   function saveLocal() {
@@ -61,14 +59,12 @@
       if(workspace)workspace.save(saved);
       window.DrawingStorage.setItem(STORAGE,JSON.stringify({...saved,theme}));
       storageAvailable = true;
-      $('#save-state span:last-child').textContent = 'Saved locally';
-      $('#save-state .status-dot').style.background = '';
+      $('#save-state').hidden = true;
       $('#board-title').textContent=documentName;
       return true;
     } catch {
       storageAvailable = false;
-      $('#save-state span:last-child').textContent = 'Save a file to keep your work';
-      $('#save-state .status-dot').style.background = '#d69038';
+      $('#save-state').hidden = false;
       toast('Could not save on this device. Use Save to file to keep your drawing.');
       return false;
     }
@@ -420,7 +416,6 @@
         for(const part of parts)result.push(part);
       }
       g.previous=p;if(!changes.length)return;
-      if(result.length>2000){toast('This cut exceeds the board element limit. Use the Object eraser to make room.');return;}
       elements=result;
     }else{
       g.previous=p;const hit=hitAt(p);if(!hit||hit.documentPage)return;
@@ -494,7 +489,6 @@
       startGesture(e,{kind:'erase',before,brush,previous:null,boxes:new WeakMap(),radius:Number($('#eraser-size input:checked').value)/(2*view.zoom)});
       refreshControls();eraseAt(p,gesture);return;
     }
-    if(!drawingHit&&elements.length>=2000){toast('This canvas is full. Save a copy, then start a fresh canvas.');return;}
     const preset = B.shapes[tool];
     const shape=make(preset?.type || tool,p.x,p.y);if(tool==='graphpaper')Object.assign(shape,{...gridDefaults,strokeWidth:1,rough:0,gridSize:20,showAxes:true});if(tool==='pencil'){
       shape.smoothInk = true;
@@ -533,7 +527,6 @@
       if(!shape)return;
       const samples=shape.type==='pencil'?[...(e.getCoalescedEvents?.()||[]),e]:[e];
       if(g.kind==='pickOrDraw'&&samples.some(sample=>Math.hypot(sample.clientX-rect.left-g.screen.x,sample.clientY-rect.top-g.screen.y)>4)){
-        if(elements.length>=2000){g.kind='blockedDraw';toast('This canvas is full. Save a copy, then start a fresh canvas.');return;}
         selected.clear();renderSelection();updateProperties();
         elements.push(shape);g.kind='draw';
       }
@@ -544,7 +537,7 @@
           const y=(sample.clientY-rect.top-view.y)/view.zoom-g.start.y;
           const last=shape.points.at(-1);
           const pressure=g.pointerType==='pen'&&sample.pressure>0?B.clamp(sample.pressure,0,1):last[2];
-          if(shape.points.length<12000&&(Math.hypot(x-last[0],y-last[1])>(ending?0:.25/view.zoom)||Number.isFinite(pressure)&&(!Number.isFinite(last[2])||Math.abs(pressure-last[2])>.02)))shape.points.push([x,y,...(Number.isFinite(pressure)?[pressure]:[])]);
+          if((Math.hypot(x-last[0],y-last[1])>(ending?0:.25/view.zoom)||Number.isFinite(pressure)&&(!Number.isFinite(last[2])||Math.abs(pressure-last[2])>.02)))shape.points.push([x,y,...(Number.isFinite(pressure)?[pressure]:[])]);
         }
         if(!ending&&g.kind==='draw')queueDraft(shape,g);return;
       }
@@ -709,14 +702,13 @@
     editor.style.height=(Math.max(1,editor.value.split('\n').length)*shape.fontSize*1.4+8)+'px';
   }
   function beginText(p,existing) {
-    if(!existing&&elements.length>=2000){toast('This canvas is full. Save a copy before starting a fresh canvas.');return;}
     const shape=existing?structuredClone(existing):make('text',p.x,p.y,0,0,{...textDefaults,text:''});
     editing={id:shape.id,shape,before:snapshot(),existing:!!existing};selected.clear();editor.value=shape.text;editor.hidden=false;render();updateProperties();editor.focus();
   }
   function finishText(cancel=false) {
     if(!editing)return;const edit=editing;editing=null;editor.hidden=true;
     if(!cancel){
-      const text=editor.value.slice(0,20000);elements=elements.filter(x=>x.id!==edit.id);
+      const text=editor.value;elements=elements.filter(x=>x.id!==edit.id);
       if(text.trim()){edit.shape.text=text;measureText(edit.shape);elements.push(edit.shape);selected=new Set([edit.id]);}
       if(!locked&&tool==='text') {setTool('select');if(text.trim())selected=new Set([edit.id]);}
       commit(edit.before);updateProperties();
@@ -732,7 +724,7 @@
     selected.clear();render();scheduleSave();
   }
   function deleteSelected(){const before=snapshot();elements=elements.filter(e=>!selected.has(e.id));selected.clear();commit(before);updateProperties();}
-  function duplicate(items=elements.filter(e=>selected.has(e.id)),offset=20){if(!items.length)return;if(elements.length+items.length>2000){toast('This canvas is full. Please save a copy and start a fresh canvas.');return;}const before=snapshot();const copies=items.map(e=>({...structuredClone(e),id:B.id(),x:e.x+offset,y:e.y+offset}));const graphCopies=new Map();for(const copy of copies){if(copy.graphId){if(!graphCopies.has(copy.graphId))graphCopies.set(copy.graphId,B.id());copy.graphId=graphCopies.get(copy.graphId);}}elements.push(...copies);selected=new Set(copies.map(e=>e.id));commit(before);updateProperties();}
+  function duplicate(items=elements.filter(e=>selected.has(e.id)),offset=20){if(!items.length)return;const before=snapshot();const copies=items.map(e=>({...structuredClone(e),id:B.id(),x:e.x+offset,y:e.y+offset}));const graphCopies=new Map();for(const copy of copies){if(copy.graphId){if(!graphCopies.has(copy.graphId))graphCopies.set(copy.graphId,B.id());copy.graphId=graphCopies.get(copy.graphId);}}elements.push(...copies);selected=new Set(copies.map(e=>e.id));commit(before);updateProperties();}
   function layer(front){if(!selected.size)return;const before=snapshot();if(front){for(let i=elements.length-2;i>=0;i--)if(selected.has(elements[i].id)&&!selected.has(elements[i+1].id))[elements[i],elements[i+1]]=[elements[i+1],elements[i]];}else{for(let i=1;i<elements.length;i++)if(selected.has(elements[i].id)&&!selected.has(elements[i-1].id))[elements[i-1],elements[i]]=[elements[i],elements[i-1]];}commit(before);}
   const desktop = window.chrome?.webview, pendingSaves = new Map();
   if (desktop) {
@@ -749,11 +741,10 @@
   if(desktop)$$('[data-action="import-document"]').forEach(button=>button.hidden=false);
   function beginDocumentImport(){
     if(pendingImport||importBusy)return;
-    if(elements.length>=2000){toast('This board is full. Choose another board to import pages.');return;}
     pendingImport={id:B.id(), board:workspace?.current()?.id};
     $('#document-import-status').textContent='Choose a PDF or PowerPoint file.';
     openDialog('#document-import-dialog');
-    desktop.postMessage(JSON.stringify({type:'import-document',id:pendingImport.id,remaining:2000-elements.length}));
+    desktop.postMessage(JSON.stringify({type:'import-document',id:pendingImport.id}));
   }
   importDialog.addEventListener('close',()=>{
     if(pendingImport){
@@ -771,9 +762,9 @@
     return {left,top:area.top,width:Math.max(1,canvas.clientWidth-left-right),height:Math.max(1,canvas.clientHeight-area.top-area.bottom)};
   }
   function appendDocumentPages(pages){
-    if(!pages.length||elements.length+pages.length>2000)throw Error('These pages exceed the board element limit.');
+    if(!pages.length)return;
     const area=writingArea(), bounds=B.union(elements);
-    const scale=1100/Math.max(...pages.map(page=>Math.max(page.width,page.height)));
+    const scale=1100/pages.reduce((longest,p)=>Math.max(longest,p.width,p.height),1);
     const center=bounds ? bounds.x+bounds.w/2 : 550;
     let y=bounds ? bounds.y+bounds.h+48 : 0;
     const images=pages.map(({width,height,src})=>{
@@ -782,12 +773,10 @@
       y+=h+32;
       return image;
     });
-    if(new Blob([JSON.stringify({elements:[...elements,...images]},null,2)]).size+1024>25*1024*1024)
-      throw Error('These pages exceed the drawing file size limit. Import a shorter document or use an empty board.');
     const before=snapshot(),first=images[0];
     const zoom=B.clamp(Math.min(area.width/first.w,area.height/first.h),.1,5);
     view={x:area.left+area.width/2-center*zoom,y:area.top-first.y*zoom,zoom};
-    elements.push(...images);
+    elements=elements.concat(images);
     setTool('pencil');
     commit(before);
     canvas.focus({preventScroll:true});
@@ -795,9 +784,7 @@
   }
   function copyDesktopInk(data) {
     const ink = B.parseScene(data).elements;
-    if (!ink.length || elements.length + ink.length > 2000) {
-      throw Error('This board has too many objects. Your ink is still available in Desktop.');
-    }
+    if (!ink.length) return;
     const box = B.union(ink), existing = B.union(elements), area = writingArea();
     const center = existing ? existing.x + existing.w / 2 : 550;
     const top = existing ? existing.y + existing.h + 64 : 0;
@@ -805,12 +792,10 @@
       stroke.x += center - box.x - box.w / 2;
       stroke.y += top - box.y;
     }
-    if (new Blob([JSON.stringify({elements:[...elements,...ink]}, null, 2)]).size + 1024 > 25 * 1024 * 1024)
-      throw Error('This drawing would exceed 25 MB. Copy the ink to a smaller board.');
     const before = snapshot();
     const zoom = B.clamp(Math.min(area.width/(box.w+48), area.height/(box.h+48)), .1, 1.5);
     view = { x:area.left + area.width/2 - center*zoom, y:area.top + 24*zoom - top*zoom, zoom };
-    elements.push(...ink);
+    elements=elements.concat(ink);
     setTool('select');
     selected = new Set(ink.map(stroke => stroke.id));
     commit(before);
@@ -863,18 +848,17 @@
     }
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return name;
   }
-  function safeName(){return ($('#file-name').value.trim()||documentName||'Untitled').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100);}
+  function safeName(){return ($('#file-name').value.trim()||documentName||'Untitled').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');}
   async function saveFile(){if(editing)finishText();try{const name=safeName();const saved=await download(new Blob([JSON.stringify({type:'excalidraw',version:2,source:'Rillboard',elements,background,appState:{viewBackgroundColor:background}},null,2)],{type:'application/json'}),name+'.excalidraw');if(!saved)return;documentName=saved.replace(/\.excalidraw$/i,'');$('#file-name').value=documentName;scheduleSave();toast('Drawing saved. Open this file to continue editing later.');}catch(error){toast('Could not save your drawing: '+error.message);}}
   function importDrawing(text,name){
     try{const parsed=B.parseScene(JSON.parse(text));if(editing)finishText();$$('dialog[open]').forEach(d=>d.close());if($('#presentation-stage').hidden===false)exitPresent();const before=snapshot();elements=parsed.elements;background=parsed.background;selected.clear();documentName=name.replace(/\.(excalidraw|json)$/i,'');$('#file-name').value=documentName;commit(before);fit();toast('Drawing opened. Your previous canvas is available with Undo.');}catch(error){toast(error instanceof SyntaxError?'This file is not valid JSON. Choose an .excalidraw drawing.':error.message);}
   }
   $('#file-input').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return;
-    try{if(file.size>25*1024*1024)throw new Error('Please choose a drawing file smaller than 25 MB.');importDrawing(await file.text(),file.name);}catch(error){toast(error.message);}
+    try{importDrawing(await file.text(),file.name);}catch(error){toast(error.message);}
   });
   async function insertImage(file,location,newPage=false) {
     if(!/^image\/(png|jpeg|webp|gif|bmp)$/.test(file.type)){toast('Choose a PNG, JPEG, WebP, GIF, or BMP image.');return;}
-    if(elements.length>=2000){toast('This canvas is full. Save a copy and start a fresh canvas.');return;}
     const board=workspace?.current()?.id;
     const url=URL.createObjectURL(file);
     try{
@@ -888,7 +872,6 @@
       }
       const src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
       if(board!==workspace?.current()?.id)return;
-      if(elements.length>=2000){toast('This board is full.');return;}
       if(newPage){
         try { appendDocumentPages([{width:image.naturalWidth,height:image.naturalHeight,src}]); }
         catch(error){ toast(error.message); }
@@ -909,8 +892,8 @@
   function askPages(name,count){
     return new Promise(resolve=>{
       const dialog=$('#import-dialog'),from=$('#import-from'),to=$('#import-to');
-      $('#import-note').textContent=`${name} has ${count} pages. Choose up to ${D.MAX_PAGES} to place on the board.`;
-      from.max=to.max=count;from.value=1;to.value=D.MAX_PAGES;dialog.returnValue='';
+      $('#import-note').textContent=`${name} has ${count} pages. Import the whole PDF or choose a page range.`;
+      from.max=to.max=count;from.value=1;to.value=count;dialog.returnValue='';
       dialog.addEventListener('close',()=>resolve(dialog.returnValue==='import'?D.pageRange(from.value,to.value,count):null),{once:true});
       openDialog('#import-dialog');
     });
@@ -920,26 +903,24 @@
     if(type==='old-word'){toast('Older .doc files cannot be read. Save the document as .docx or PDF, then import it.');return;}
     if(!type){toast('Choose a PDF or a Word (.docx) document.');return;}
     if(importBusy||pendingImport){toast('Another document is still being imported.');return;}
-    if(file.size>D.MAX_BYTES){toast('Choose a document smaller than 50 MB.');return;}
     if(editing)finishText();
     const board=workspace?.current()?.id;
     importBusy=true;
     const progress=(done,total)=>toast(`Importing page ${done} of ${total}…`);
     try{
       toast('Opening '+file.name+'…');
-      const buffer=await file.arrayBuffer();let pages,left=0;
+      const buffer=await file.arrayBuffer();let pages;
       if(type==='pdf'){
         const pdf=await D.openPdf(buffer);
         try{
-          const range=pdf.count>D.MAX_PAGES?await askPages(file.name,pdf.count):{first:1,last:pdf.count};
+          const range=pdf.count>1?await askPages(file.name,pdf.count):{first:1,last:pdf.count};
           if(!range){toast('Import cancelled.');return;}
           pages=await pdf.pages(range.first,range.last,progress);
         }finally{await pdf.close();}
-      }else{const result=await D.wordPages(buffer,D.MAX_PAGES,progress);pages=result.pages;left=result.count-pages.length;}
+      }else{({pages}=await D.wordPages(buffer,progress));}
       if(board!==workspace?.current()?.id){toast('Import cancelled because the board changed.');return;}
       if(!pages.length){toast('This document has no pages to import.');return;}
       appendDocumentPages(pages);
-      if(left>0)toast(pages.length+' pages imported. '+left+' more pages did not fit. Save as PDF to choose a page range.');
     }catch(error){toast(error?.message||'This document could not be imported. Try a different file.');}
     finally{importBusy=false;}
   }
@@ -992,7 +973,7 @@
     {name:'Browser window',build:(x,y)=>[make('rectangle',x,y,230,155,{stroke:'#868e96'}),make('line',x,y+30,230,0,{stroke:'#868e96'}),...[15,29,43].map(n=>make('ellipse',x+n,y+11,7,7,{stroke:'#868e96'})),make('rectangle',x+17,y+47,196,85,{stroke:'#b197fc',fill:'#e5dbff'})]},
     {name:'Idea card',build:(x,y)=>[make('rectangle',x,y,190,120,{fill:'#d3f9d8',fillStyle:'solid',stroke:'#51a36a'}),make('text',x+23,y+25,145,65,{text:'What if we\ntried this?',fontSize:22,stroke:'#2b6b3d'})]}
   ];
-  function createLibrary(){library.forEach(item=>{const shapes=item.build(0,0);shapes.forEach(s=>{if(s.type==='text')measureText(s);});const button=document.createElement('button');button.className='library-item';button.innerHTML=B.svgDocument(shapes,'#ffffff',false)+`<span>${B.escape(item.name)}</span>`;button.addEventListener('click',()=>{if(elements.length+shapes.length>2000){toast('This canvas is full. Save a copy first.');return;}const before=snapshot(),x=(canvas.clientWidth/2-view.x)/view.zoom-120,y=(canvas.clientHeight/2-view.y)/view.zoom-50,items=item.build(x,y);items.forEach(s=>{if(s.type==='text')measureText(s);});elements.push(...items);setTool('select');selected=new Set(items.map(s=>s.id));commit(before);updateProperties();if(canvas.clientWidth<850){$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}});$('#library-items').appendChild(button);});}
+  function createLibrary(){library.forEach(item=>{const shapes=item.build(0,0);shapes.forEach(s=>{if(s.type==='text')measureText(s);});const button=document.createElement('button');button.className='library-item';button.innerHTML=B.svgDocument(shapes,'#ffffff',false)+`<span>${B.escape(item.name)}</span>`;button.addEventListener('click',()=>{const before=snapshot(),x=(canvas.clientWidth/2-view.x)/view.zoom-120,y=(canvas.clientHeight/2-view.y)/view.zoom-50,items=item.build(x,y);items.forEach(s=>{if(s.type==='text')measureText(s);});elements.push(...items);setTool('select');selected=new Set(items.map(s=>s.id));commit(before);updateProperties();if(canvas.clientWidth<850){$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}});$('#library-items').appendChild(button);});}
   function workspaceAction(fn) {
     if(!workspace){toast(workspaceError || 'Device storage is unavailable. Use Save to file to keep your drawing.');return;}
     try {if(editing)finishText();fn();}catch(error){toast('Could not update boards. Save your drawing to a file. '+error.message);}
@@ -1118,10 +1099,9 @@
   }
   function addGraphRow(value='', color, visible=true, after=null, isLatex=false) {
     const rows = [...graphRows.children];
-    if(rows.length >= B.graphColors.length) return;
     const row = document.createElement('div');
     row.className = 'graph-row';
-    row.dataset.color = color || B.graphColors.find(c=>rows.every(r=>r.dataset.color!==c));
+    row.dataset.color = color || B.graphColors.find(c=>rows.every(r=>r.dataset.color!==c)) || B.graphColors[rows.length%B.graphColors.length];
     row.style.setProperty('--curve',row.dataset.color);
     row.innerHTML = '<button type="button" class="graph-toggle"></button><math-field></math-field><button type="button" class="graph-remove">'+icon('close')+'</button><span class="graph-row-error" aria-live="polite"></span>';
     const input = row.querySelector('math-field');
@@ -1147,7 +1127,6 @@
       toggle.title=toggle.getAttribute('aria-pressed')==='true'?'Hide curve':'Show curve';
       row.querySelector('.graph-remove').setAttribute('aria-label','Remove expression '+(index+1));
     });
-    $('#graph-add').disabled=graphRows.children.length>=B.graphColors.length;
   }
   function graphEntries() {
     return [...graphRows.children].map(row=>{
@@ -1381,10 +1360,6 @@
     const lines=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').trimEnd().split('\n');
     if(lines.length<2) return;
     event.preventDefault();
-    if(graphRows.children.length+lines.length-1>B.graphColors.length) {
-      $('#graph-error').textContent='Paste up to eight expressions in total.';
-      return;
-    }
     event.stopPropagation();
     const input=event.target;
     input.insert(lines.shift(),{format:'ascii-math'});
@@ -1425,7 +1400,6 @@
         items.push(...calc.overlay,annotation(calc.title,top),annotation(calc.formula,top+24));
         for(const part of calc.solid)items.push({...part,x:left,y:top+53});
       }
-      if(elements.length+items.length>2000) throw Error('This board is full. Create a new board for the graph.');
       const before=snapshot();
       elements.push(...items);
       setTool('select');
@@ -1509,5 +1483,5 @@
   createLibrary();canvas.dataset.tool=tool;$('#file-name').value=documentName;render();updateProperties();
   $('#board-title').textContent=documentName;
   if(workspaceError)setTimeout(()=>toast(workspaceError),700);
-  if(elements.length){$('#save-state').classList.add('visible');}if(!storageAvailable)setTimeout(()=>toast('Local storage is unavailable. Save your drawing to a file to keep it.'),500);
+  if(!storageAvailable)setTimeout(()=>toast('Local storage is unavailable. Save your drawing to a file to keep it.'),500);
 })();

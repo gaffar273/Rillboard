@@ -40,10 +40,10 @@ test('restoring a version preserves current work as a recoverable version',()=>{
   reopened.restore(newer,reopened.read().scene);
   assert.equal(reopened.read().scene.elements[0].text,'new work');
 });
-test('history keeps twenty recent versions and repeated saves do not make duplicates',()=>{
+test('history retains earlier versions and repeated saves do not make duplicates',()=>{
   const {store}=setup();store.create(scene(),'Notes');
   for(let i=0;i<28;i++)store.checkpoint(scene('edit '+i));
-  assert.equal(store.history().length,20);
+  assert.equal(store.history().length,29);
   const count=store.history().length;store.checkpoint(scene('edit 27'));
   assert.equal(store.history().length,count);
   assert.equal(store.history()[0].scene.elements[0].text,'edit 27');
@@ -90,7 +90,7 @@ test('native autosave keeps legacy history readable and leaves archived scenes o
   storage.setItem=set;
   store.save(scene('next edit'),true);
   assert.deepEqual(store.history()[0].scene,scene('next stroke'));
-  assert.equal(store.history().length,20);
+  assert.equal(store.history().length,expected.length+1);
 });
 test('a picture is stored once per board however many versions keep it',()=>{
   const {storage,store}=setup();

@@ -64,7 +64,7 @@ test('basic Excalidraw files import visible text, arrow points, and freehand str
 test('invalid drawing data is rejected without trusting injected attributes or URLs', () => {
   assert.throws(()=>B.parseScene({}),/not a drawing/);
   assert.throws(()=>B.parseScene({elements:[{type:'iframe',src:'https://example.com'}]}),/supported/);
-  assert.throws(()=>B.parseScene({elements:Array(2001).fill({type:'rectangle'})}),/too many/);
+  assert.equal(B.parseScene({elements:Array(2001).fill({type:'rectangle'})}).elements.length,2001);
   assert.equal(B.sanitizeElement({type:'image',src:'javascript:alert(1)'}),null);
   assert.equal(B.sanitizeElement({type:'image',src:'data:image/svg+xml;base64,AAAA'}),null);
   const e=shape({id:'" onload="alert(1)',stroke:'red" onload="x',fill:'url(https://example.com)'});

@@ -74,7 +74,7 @@ internal sealed partial class DesktopInk {
             captureTimer.Stop();
             captureTimer = null;
             try {
-                CheckSize(captureBounds.Width, captureBounds.Height, area ? 64000000 : 32000000);
+                CheckSize(captureBounds.Width, captureBounds.Height);
                 frozen = new Drawing.Bitmap(captureBounds.Width, captureBounds.Height, Drawing.Imaging.PixelFormat.Format24bppRgb);
                 using (var g = Drawing.Graphics.FromImage(frozen))
                     g.CopyFromScreen(captureBounds.Location, Drawing.Point.Empty, captureBounds.Size);
@@ -104,8 +104,8 @@ internal sealed partial class DesktopInk {
         };
         captureTimer.Start();
     }
-    static void CheckSize(int width, int height, long maxPixels = 32000000) {
-        if ((long)width * height > maxPixels)
+    static void CheckSize(int width, int height) {
+        if (width <= 0 || height <= 0 || (long)width * height > Int32.MaxValue / 4)
             throw new InvalidOperationException("This image is too large. Choose a smaller image or capture a single display.");
     }
     void FinishArea(object sender, MouseButtonEventArgs e) {
@@ -148,7 +148,6 @@ internal sealed partial class DesktopInk {
             case "Page":
                 using (var buffer = new MemoryStream()) {
                     image.Save(buffer, Drawing.Imaging.ImageFormat.Png);
-                    if (buffer.Length > 24 * 1024 * 1024) throw new InvalidOperationException("Choose a smaller area to capture.");
                     addToBoard(new { type = "desktop-capture", newPage = target == "Page",
                         png = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length) });
                 }

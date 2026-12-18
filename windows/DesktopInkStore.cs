@@ -28,7 +28,7 @@ internal sealed class DesktopInkStore {
         foreach (string file in Directory.EnumerateFiles(folder, "page-*.isf*")) {
             var name = Path.GetFileName(file);
             int id;
-            if (name.Length >= 15 && Int32.TryParse(name.Substring(5,6), out id) &&
+            if (name.IndexOf('.') > 5 && Int32.TryParse(name.Substring(5, name.IndexOf('.') - 5), out id) &&
                 (file == Page(id) || file == Page(id) + ".bak")) Count = Math.Max(Count, id);
         }
         int page;
@@ -61,7 +61,7 @@ internal sealed class DesktopInkStore {
         if (page < 1 || page > Count + 1) throw new ArgumentOutOfRangeException("page");
         bool create = page == Count + 1;
         if (create) {
-            if (page > 999999 || newPage == null) throw new InvalidOperationException("Cannot create another ink page.");
+            if (newPage == null) throw new InvalidOperationException("Cannot create another ink page.");
             Write(Page(page), newPage, false);
             if (background != null) {
                 try { SaveCapture(Path.ChangeExtension(Page(page), ".png"), background); }
@@ -84,8 +84,8 @@ internal sealed class DesktopInkStore {
 
     internal static StrokeCollection Read(string path) {
         using (var input = File.OpenRead(path)) {
-            if (input.Length == 0 || input.Length > 64 * 1024 * 1024)
-                throw new InvalidDataException("Choose an ink file between 1 byte and 64 MB.");
+            if (input.Length == 0)
+                throw new InvalidDataException("This ink file is empty.");
             return new StrokeCollection(input);
         }
     }
@@ -110,8 +110,6 @@ internal sealed class DesktopInkStore {
     internal static void Write(string path, StrokeCollection strokes, bool backup) {
         WriteFile(path, backup, stream => {
             strokes.Save(stream, true);
-            if (stream.Length > 64 * 1024 * 1024)
-                throw new InvalidDataException("This page exceeds 64 MB. Export it as PNG or split your writing across pages.");
         });
     }
     static void WriteFile(string path, bool backup, Action<Stream> encode) {
@@ -149,17 +147,13 @@ internal sealed class DesktopInkStore {
     }
 
     // Convert to ordinary board strokes, with coordinates relative to each
-    // stroke. Split unusually long strokes at the board's per-object limit.
+    // stroke. Share the endpoint between consecutive chunks of a long stroke.
     internal static List<object> BoardStrokes(StrokeCollection strokes) {
         var result = new List<object>();
-        int total = 0;
         foreach (var stroke in strokes) {
             var attr = stroke.DrawingAttributes;
             var samples = stroke.StylusPoints;
-            total += samples.Count;
-            if (total > 250000) throw new InvalidOperationException("Too much ink for one board transfer. Save an ink file or export a PNG.");
             for (int start = 0; start < samples.Count; start += 11999) {
-                if (result.Count >= 2000) throw new InvalidOperationException("This page exceeds the board's 2,000 object limit.");
                 var origin = samples[start];
                 var points = new List<double[]>();
                 int end = Math.Min(start + 12000, samples.Count);

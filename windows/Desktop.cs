@@ -176,7 +176,7 @@ sealed class DrawingWindow : Form {
 
     readonly string dataFolder;
     readonly Label loading;
-    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 48 * 1024 * 1024 };
+    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
     IWebController controller;
     IWebView webview;
     EnvironmentReady environmentReady;
@@ -418,8 +418,13 @@ sealed class DrawingWindow : Form {
                 Guid parsed;
                 if (!Guid.TryParseExact(id, "N", out parsed)) continue;
                 requestId = id;
-                if (new FileInfo(file).Length > 2 * 1024 * 1024) { File.Delete(file); TeacherError(id, "Request exceeds 2 MB."); return; }
-                string body = File.ReadAllText(file);
+                // Check memory for decoding and serializing the request before allocating it.
+                long bytes = new FileInfo(file).Length;
+                if (bytes > Int32.MaxValue) { TeacherError(id, "Request is too large for a .NET string."); File.Delete(file); return; }
+                string body;
+                using (new System.Runtime.MemoryFailPoint((int)(bytes * 8 / (1024 * 1024)) + 1)) {
+                    body = File.ReadAllText(file);
+                }
                 File.Delete(file); // Claim exactly once; stale commands are never replayed on restart.
                 var request = json.Deserialize<Dictionary<string, object>>(body);
                 if (!request.ContainsKey("session") || Convert.ToString(request["session"]) != teacherSession) { TeacherError(id, "The board session changed. Reconnect before sending commands."); return; }
@@ -486,7 +491,7 @@ sealed class DrawingWindow : Form {
     }
     System.Threading.CancellationTokenSource documentImport;
     string importId;
-    async void ImportDocument(string id, int remaining) {
+    async void ImportDocument(string id) {
         if (documentImport != null) {
             webview.PostJson(json.Serialize(new { type = "document-result", id, error = "Another import is finishing. Try again in a moment." }));
             return;
@@ -504,7 +509,7 @@ sealed class DrawingWindow : Form {
                     if (!IsDisposed && documentImport == job && !job.IsCancellationRequested)
                         webview.PostJson(json.Serialize(new { type = "document-progress", id, page = p.Item1, count = p.Item2 }));
                 });
-                var importer = new DocumentImporter(remaining, job.Token,
+                var importer = new DocumentImporter(job.Token,
                     (page, count) => ((IProgress<Tuple<int,int>>)progress).Report(Tuple.Create(page, count)));
                 var pages = await importer.Read(dialog.FileName);
                 if (!job.IsCancellationRequested) result = new { type = "document-result", id, pages };
@@ -525,7 +530,7 @@ sealed class DrawingWindow : Form {
             var data = json.Deserialize<Dictionary<string, object>>(message);
             if (Convert.ToString(data["type"]) == "desktop-mode") { EnterDesktop(); return; }
             if (Convert.ToString(data["type"]) == "import-document") {
-                ImportDocument(Convert.ToString(data["id"]), Math.Min(2000, Convert.ToInt32(data["remaining"])));
+                ImportDocument(Convert.ToString(data["id"]));
                 return;
             }
             if (Convert.ToString(data["type"]) == "cancel-import") {
@@ -579,7 +584,6 @@ sealed class DrawingWindow : Form {
                 dialog.CheckFileExists = true;
                 dialog.Multiselect = false;
                 if (OpenDialog(dialog) != DialogResult.OK) return;
-                if (new FileInfo(dialog.FileName).Length > 25 * 1024 * 1024) throw new InvalidDataException("Please choose a drawing file smaller than 25 MB.");
                 string text = File.ReadAllText(dialog.FileName, Encoding.UTF8);
                 webview.PostJson(json.Serialize(new { type = "open-result", name = Path.GetFileName(dialog.FileName), text = text }));
             }

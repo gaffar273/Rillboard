@@ -29,7 +29,7 @@
     const {pictures,...rest} = record;
     return swapPictures(rest, src => src.startsWith('picture:') ? pictures[Number(src.slice(8))] ?? src : src);
   };
-  const cleanName = value => String(value || 'Untitled').trim().slice(0,100) || 'Untitled';
+  const cleanName = value => String(value || 'Untitled').trim() || 'Untitled';
   return class WorkspaceStore {
     constructor(storage) {
       this.storage = storage;
@@ -54,7 +54,7 @@
       return {...record,versions:(record.versions||[]).map(v=>({at:v.at,scene:this.versionScene(id,v)}))};
     }
     writeRecord(id,scene,versions,oldVersions) {
-      let entries=versions.slice(-20);
+      let entries=versions;
       if(this.storage.separateHistory){
         // Never overwrite a slot referenced by the durable board, even if it
         // will drop out of the next history. Publish the new references last.
@@ -89,7 +89,7 @@
     }
     create(scene, name = 'Untitled', folder = '') {
       const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2);
-      const board = {id,name:cleanName(name),folder:String(folder).trim().slice(0,80),updatedAt:Date.now()};
+      const board = {id,name:cleanName(name),folder:String(folder).trim(),updatedAt:Date.now()};
       const data = {scene:{...clone(scene),name:board.name},versions:[]};
       this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
       this.writeMeta({...this.meta,activeId:id,boards:[...this.meta.boards,board]});
@@ -118,7 +118,7 @@
       const data = this.readRecord(), id = this.meta.activeId;
       data.scene.name = cleanName(name);
       this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
-      this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === id ? {...b,name:data.scene.name,folder:String(folder).trim().slice(0,80),updatedAt:Date.now()} : b)});
+      this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === id ? {...b,name:data.scene.name,folder:String(folder).trim(),updatedAt:Date.now()} : b)});
       return data.scene.name;
     }
     checkpoint(scene) {

@@ -73,7 +73,6 @@
         if(op==='sum'||op==='product')args.push(variable,argument(from),argument(to));
         const answer=nerdamer(op+'('+args.join(',')+')');
         const latex=answer.toTeX(),text=answer.toString();
-        if(latex.length>10000)throw Error('This result is too long to display.');
         self.postMessage({latex,text,variables:answer.variables()});
       }catch(error){self.postMessage({error:error.message});}
     };

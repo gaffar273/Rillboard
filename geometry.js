@@ -61,9 +61,13 @@
   }
   function union(elements) {
     if (!elements.length) return null;
-    const all = elements.map(bounds);
-    const x = Math.min(...all.map(b => b.x)), y = Math.min(...all.map(b => b.y));
-    return { x, y, w: Math.max(...all.map(b => b.x + b.w)) - x, h: Math.max(...all.map(b => b.y + b.h)) - y };
+    let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const el of elements){
+      const b=bounds(el);
+      x=Math.min(x,b.x);y=Math.min(y,b.y);
+      right=Math.max(right,b.x+b.w);bottom=Math.max(bottom,b.y+b.h);
+    }
+    return {x,y,w:right-x,h:bottom-y};
   }
   function segmentDistance(p, a, b) {
     const dx = b.x - a.x, dy = b.y - a.y;
@@ -170,7 +174,7 @@
       fill: COLORS.test(raw.fill ?? raw.backgroundColor) ? (raw.fill ?? raw.backgroundColor) : 'transparent',
       fillStyle: raw.fillStyle === 'solid' ? 'solid' : 'hachure', strokeWidth: clamp(num(raw.strokeWidth, 1.5), .5, 20),
       dash: ['solid', 'dashed', 'dotted'].includes(raw.dash ?? raw.strokeStyle) ? (raw.dash ?? raw.strokeStyle) : 'solid',
-      rough: clamp(num(raw.rough ?? raw.roughness, 1), 0, 2), opacity: clamp(num(raw.opacity, 100), 0, 100), fontSize: clamp(num(raw.fontSize, 24), 8, 200), text: String(raw.text ?? '').slice(0, 20000) };
+      rough: clamp(num(raw.rough ?? raw.roughness, 1), 0, 2), opacity: clamp(num(raw.opacity, 100), 0, 100), fontSize: clamp(num(raw.fontSize, 24), 8, 200), text: String(raw.text ?? '') };
     if(type==='text'){
       if(Object.hasOwn(fonts,raw.fontFace))e.fontFace=raw.fontFace;
       for(const key of ['bold','italic','underline'])if(raw[key]===true)e[key]=true;
@@ -180,7 +184,7 @@
     if (type === 'pencil') {
       if (raw.smoothInk === true) e.smoothInk = true;
       e.plotCurve=raw.plotCurve===true;
-      e.points = (Array.isArray(raw.points) ? raw.points : []).slice(0, 12000).filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(p => [num(p[0]), num(p[1]), ...(Number.isFinite(p[2])?[clamp(p[2], .05, 1)]:[])]);
+      e.points = (Array.isArray(raw.points) ? raw.points : []).filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(p => [num(p[0]), num(p[1]), ...(Number.isFinite(p[2])?[clamp(p[2], .05, 1)]:[])]);
       if (!e.points.length) return null;
     }
     if ((type === 'arrow' || type === 'line') && Array.isArray(raw.points) && raw.points.length >= 2) {
@@ -188,7 +192,7 @@
       e.x += num(first?.[0]); e.y += num(first?.[1]); e.w = num(last?.[0]) - num(first?.[0]); e.h = num(last?.[1]) - num(first?.[1]);
     }
     if (type === 'image') {
-      if (typeof raw.src !== 'string' || raw.src.length > 16000000 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(raw.src)) return null;
+      if (typeof raw.src !== 'string' || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(raw.src)) return null;
       e.src = raw.src;
       if(raw.documentPage === true)e.documentPage = true;
     }
@@ -197,7 +201,6 @@
   }
   function parseScene(data) {
     if (!data || !Array.isArray(data.elements)) throw new Error('This is not a drawing file. Please choose a .excalidraw or .json drawing.');
-    if (data.elements.length > 2000) throw new Error('This drawing has too many elements. Please use a drawing with fewer than 2,000 elements.');
     const elements = data.elements.map(sanitizeElement).filter(Boolean), seen = new Set();
     elements.forEach(e=>{if(seen.has(e.id))e.id=id();seen.add(e.id);});
     if (data.elements.some(e => e && !e.isDeleted) && !elements.length) throw new Error('This file does not contain supported drawing elements.');
@@ -223,7 +226,6 @@
   // Parse arithmetic into closures; expressions cannot access JavaScript objects.
   function equation(source, variables=['x']) {
     source=source.trim().replace(/^y\s*=\s*/i,'').toLowerCase().replace(/π/g,'pi').replace(/θ/g,'theta').replace(/−/g,'-');
-    if(source.length>500)throw Error('Keep each expression under 500 characters.');
     const tokens=source.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[a-z]+|<=|>=|==|!=|[+*/%^(),<>-]/g)||[];
     if(tokens.join('')!==source.replace(/\s/g,''))throw Error('Unsupported symbol in expression.');
     let i=0;
@@ -283,8 +285,11 @@
   const graphColors=['#1971c2','#e03131','#2f9e44','#9c36b5','#e67700','#0b7285','#c2255c','#495057'];
   function graph({expression='',mode='cartesian',xmin=-10,xmax=10,ymin=-10,ymax=10,step=1,tmin=0,tmax=Math.PI*2,x=0,y=0,width=600,height=400,quality=2400,equalScale=false,curveColors=graphColors,curveLabels,onCurveError}) {
     if(![xmin,xmax,ymin,ymax,step,x,y,width,height,tmin,tmax].every(Number.isFinite)||xmax<=xmin||ymax<=ymin||step<=0||width<=0||height<=0)throw Error('Enter increasing ranges and positive grid spacing.');
-    if([xmin,xmax,ymin,ymax,tmin,tmax].some(v=>Math.abs(v)>1e6)||step<1e-6)throw Error('Use ranges within ±1,000,000 and spacing at least 0.000001.');
-    if((xmax-xmin)/step+(ymax-ymin)/step>160)throw Error('Increase spacing: at most 160 grid lines.');
+    const span=Math.max(xmax-xmin,ymax-ymin);
+    if(!Number.isFinite(span)||![xmin,xmax,ymin,ymax].every(v=>v+step>v))throw Error('Grid spacing is below numeric precision for this range.');
+    // Draw only lines that can be distinguished at this scale.
+    step*=Math.max(1,Math.ceil(Math.max((xmax-xmin)/width,(ymax-ymin)/height)/step));
+    if(!Number.isFinite(step)||step<=0)throw Error('Invalid grid scale.');
     if(!['cartesian','implicit','parametric','polar'].includes(mode))throw Error('Unknown graph type.');
     if(['parametric','polar'].includes(mode)&&tmax<=tmin)throw Error('The parameter maximum must exceed its minimum.');
     if(equalScale){const unit=Math.min(width/(xmax-xmin),height/(ymax-ymin));width=unit*(xmax-xmin);height=unit*(ymax-ymin);}
@@ -300,13 +305,12 @@
     if(xmin<=0&&xmax>=0)add('arrow',px(0),y+height,0,-height,{strokeWidth:1.5});
     label(x+width+12,py(clamp(0,ymin,ymax))-10,'x');label(px(clamp(0,xmin,xmax))+8,y-28,'y');
     const rows=expression.split(/\n/).map(s=>s.trim()).filter(Boolean);
-    if(rows.length>8)throw Error('Plot up to eight curves at a time.');
     const count=clamp(Math.round(quality),600,6000);
     rows.forEach((row,index)=>{
       const start=items.length;
       try {
-        const color=curveColors[index];let valid=0;
-        const curve=points=>{if(points.length>1){if(items.length>=1900)throw Error('Too many curve segments. Narrow the range or simplify the equation.');add('pencil',x,y,width,height,{points,stroke:color,strokeWidth:2.5,penStyle:'pen',plotCurve:true});valid++;}};
+        const color=curveColors[index % curveColors.length];let valid=0;
+        const curve=points=>{if(points.length>1){add('pencil',x,y,width,height,{points,stroke:color,strokeWidth:2.5,penStyle:'pen',plotCurve:true});valid++;}};
         // Sample the canonical map at its own vertices to keep small islands.
         const wholeMap = mode==='parametric' && row.toLowerCase().replace(/\s/g,'')==='indiax(t);indiay(t)'
           && tmin<=0 && tmax>=1 && xmin<=-9 && xmax>=9 && ymin<=-9 && ymax>=9;

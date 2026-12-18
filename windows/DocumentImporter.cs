@@ -12,26 +12,20 @@ using Windows.Storage.Streams;
 
 internal sealed class DocumentImporter {
     readonly List<object> pages = new List<object>();
-    readonly int remaining;
     readonly CancellationToken cancel;
     readonly Action<int,int> progress;
-    int encodedLength;
 
-    internal DocumentImporter(int remaining, CancellationToken cancel, Action<int,int> progress) {
-        this.remaining = remaining;
+    internal DocumentImporter(CancellationToken cancel, Action<int,int> progress) {
         this.cancel = cancel;
         this.progress = progress;
     }
     void BeginPage(int page, int count) {
         cancel.ThrowIfCancellationRequested();
-        if (count > remaining) throw new InvalidDataException("This document has more pages than the board has room for.");
         progress(page, count);
     }
     void AddPage(double width, double height, byte[] jpeg) {
         cancel.ThrowIfCancellationRequested();
         var src = "data:image/jpeg;base64," + Convert.ToBase64String(jpeg);
-        encodedLength += src.Length;
-        if (encodedLength > 25 * 1024 * 1024) throw new InvalidDataException("The rendered pages exceed the drawing file limit. Import a shorter document.");
         pages.Add(new { width, height, src });
     }
     internal async Task<List<object>> Read(string file) {

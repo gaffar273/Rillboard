@@ -41,15 +41,15 @@
   }
   function element(raw){
     if(!raw||!validId(raw.id))throw new Error('Every element needs an id containing letters, numbers, _ or -.');
-    for(const key of ['x','y','w','h','fontSize','strokeWidth','opacity'])if(raw[key]!==undefined&&(!Number.isFinite(raw[key])||Math.abs(raw[key])>100000))throw new Error('Invalid element '+key);
+    for(const key of ['x','y','w','h','fontSize','strokeWidth','opacity'])if(raw[key]!==undefined&&(!Number.isFinite(raw[key])||Math.abs(raw[key])>Number.MAX_SAFE_INTEGER))throw new Error('Invalid element '+key);
     const clean=B.sanitizeElement(raw);
     if(!clean)throw new Error('Unsupported or invalid drawing element: '+raw.id);
     clean.id=raw.id;
     return clean;
   }
   function apply(previous,actions){
-    if(!Array.isArray(actions)||actions.length>200)throw new Error('A step supports at most 200 actions.');
-    let next=clone(previous);
+    if(!Array.isArray(actions))throw new Error('A step needs an array of actions.');
+    let next=previous.slice();
     for(const action of actions){
       if(!action||typeof action!=='object')throw new Error('Invalid action.');
       if(action.op==='add'){
@@ -64,30 +64,28 @@
         if(!next.some(e=>e.id===action.id))throw new Error('Element not found: '+action.id);
         next=next.filter(e=>e.id!==action.id);
       }else throw new Error('Unknown action: '+action.op);
-      if(next.length>1000)throw new Error('A lesson board supports at most 1,000 elements.');
     }
     return next;
   }
   function compile(input){
-    if(!input||typeof input.title!=='string'||!input.title.trim()||input.title.length>100)throw new Error('A lesson needs a title (1–100 characters).');
-    if(!Array.isArray(input.steps)||input.steps.length>200)throw new Error('A lesson supports at most 200 steps.');
+    if(!input||typeof input.title!=='string'||!input.title.trim())throw new Error('A lesson needs a title.');
+    if(!Array.isArray(input.steps))throw new Error('A lesson needs an array of steps.');
     return extend({lesson:{version:2,title:input.title,steps:[]},frames:[[]],count:0},input.steps);
   }
   function extend(existing, additions){
-    if(existing.lesson.steps.length+additions.length>200)throw new Error('A lesson supports at most 200 steps.');
     const steps=clone(additions), frames=existing.frames.slice();
     const lesson={...existing.lesson,steps:[...existing.lesson.steps,...steps]};
     let count=existing.count,pageTop=existing.lesson.steps.at(-1)?.pageTop||0;
     for(const step of steps){
-      if(!step||typeof step.caption!=='string'||step.caption.length>4000)throw new Error('Each step needs a caption of at most 4,000 characters.');
-      if(step.question && (typeof step.question.prompt!=='string'||!step.question.prompt.trim()||step.question.prompt.length>1000||
-        (step.question.hint!==undefined&&(typeof step.question.hint!=='string'||step.question.hint.length>1000))))throw new Error('A practice question needs a prompt and an optional hint, each at most 1,000 characters.');
-      if(step.durationMs!==undefined&&(!Number.isFinite(step.durationMs)||step.durationMs<500||step.durationMs>60000))throw new Error('Step duration must be between 500 and 60,000 ms.');
+      if(!step||typeof step.caption!=='string')throw new Error('Each step needs a caption.');
+      if(step.question && (typeof step.question.prompt!=='string'||!step.question.prompt.trim()||
+        (step.question.hint!==undefined&&(typeof step.question.hint!=='string'))))throw new Error('A practice question needs a prompt and an optional hint.');
+      if(step.durationMs!==undefined&&(!Number.isFinite(step.durationMs)||step.durationMs<=0))throw new Error('Step duration must be positive.');
       if(step.pointer&&(!Number.isFinite(step.pointer.x)||!Number.isFinite(step.pointer.y)))throw new Error('Pointer coordinates must be finite numbers.');
       if(step.focus&&(!Array.isArray(step.focus)||step.focus.some(id=>!validId(id))))throw new Error('Focus must contain element ids.');
       let previous=frames[frames.length-1];
       if(step.snapshot!==undefined){
-        if(!Array.isArray(step.snapshot)||step.snapshot.length>1000)throw new Error('Invalid annotation snapshot.');
+        if(!Array.isArray(step.snapshot))throw new Error('Invalid annotation snapshot.');
         previous=step.snapshot.map(element);
         if(new Set(previous.map(e=>e.id)).size!==previous.length)throw new Error('Duplicate annotation ids.');
         count+=previous.length;
@@ -96,7 +94,6 @@
       const frame=apply(previous,step.actions);
       if(step.focus?.some(id=>!frame.some(e=>e.id===id)))throw new Error('Focus references a missing element.');
       count+=step.actions.length;
-      if(count>5000)throw new Error('A lesson supports at most 5,000 actions.');
       frames.push(frame);
     }
     return {lesson,frames,count};

@@ -61,7 +61,7 @@ For live teaching start `{"title":"Understanding force","steps":[]}`, retain the
 
 ## Implementation and tests
 
-The native host polls `%LOCALAPPDATA%\CraftSketchDesktop\TeacherBridge`. Requests and replies are atomic, size bounded, tied to one process session, and expire. No network port, public tunnel or API credential is used. Only documented teacher commands run; there is no general-purpose script-execution tool. The bridge trusts processes running as your Windows user. After a timeout, read the board before retrying a mutation because it might already have been applied.
+The native host polls `%LOCALAPPDATA%\CraftSketchDesktop\TeacherBridge`. Requests and replies are atomic, checked against available memory, tied to one process session, and expire. No network port, public tunnel or API credential is used. Only documented teacher commands run; there is no general-purpose script-execution tool. The bridge trusts processes running as your Windows user. After a timeout, read the board before retrying a mutation because it might already have been applied.
 
 `TEACHER_BRIDGE_DIR` overrides the IPC folder for tests. Use `Rillboard.exe --data-dir <absolute-directory>` for an isolated profile.
 

@@ -25,7 +25,6 @@
     return result;
   }
   function read(latex, display=false, symbolic=false) {
-    if(latex.length>4000) throw Error('Shorten this expression.');
     if(symbolic){
       const matrix=/^\\begin\{((?:p|b|v)?matrix)\}([\s\S]*?)\\end\{\1\}$/.exec(latex.trim());
       if(matrix){

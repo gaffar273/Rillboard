@@ -114,7 +114,6 @@ internal sealed partial class DesktopInk {
     }
     void InsertMedia(string path, string target) {
         try {
-            if (new FileInfo(path).Length > 128L * 1024 * 1024) throw new IOException("Choose an image under 128 MB.");
             using (var image = new Drawing.Bitmap(path)) {
                 CheckSize(image.Width, image.Height);
                 // Detach from the input, including indexed GIF palettes and file locks.
@@ -136,7 +135,7 @@ internal sealed partial class DesktopInk {
             list.Children.Clear();
             foreach (var item in items.Skip(offset).Take(Batch)) list.Children.Add(MediaRow(item));
             ((TextBlock)tools.FindName("EmptyMedia")).Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ((TextBlock)tools.FindName("MediaCount")).Text = items.Count == 0 ? "Saved on this device" :
+            ((TextBlock)tools.FindName("MediaCount")).Text = items.Count == 0 ? "No media" :
                 (offset + 1) + "–" + (offset + list.Children.Count) + " of " + items.Count;
             ButtonFor("MediaPrev").IsEnabled = offset > 0;
             ButtonFor("MediaNext").IsEnabled = offset + Batch < items.Count;

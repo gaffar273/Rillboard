@@ -142,13 +142,6 @@ fun Strip(modifier: Modifier = Modifier, color: Color = Chrome, content: @Compos
     }
 }
 
-val Shape.icon get() = when (this) {
-    Shape.Rectangle -> R.drawable.ic_rectangle
-    Shape.Ellipse -> R.drawable.ic_ellipse
-    Shape.Diamond -> R.drawable.ic_diamond
-    Shape.Line -> R.drawable.ic_line
-    Shape.Arrow -> R.drawable.ic_arrow
-}
 
 @Composable
 private fun Rillboard(vm: Workspace) {
@@ -168,6 +161,7 @@ private fun Rillboard(vm: Workspace) {
                 if (vm.welcome) Welcome(vm,files,Modifier.align(Alignment.Center))
                 if (vm.selected.isNotEmpty()) Strip(Modifier.align(Alignment.BottomCenter).padding(bottom=76.dp)) {
                     val mark = vm.board.marks.singleOrNull { it.id in vm.selected }
+                    if (mark?.plot!=null) Control(R.drawable.ic_graph,"Edit graph") { vm.graph(mark) }
                     if (mark?.type=="text") Control(R.drawable.ic_pencil,"Edit text") { vm.requestText(mark.start,mark) }
                     Control(R.drawable.ic_copy,"Duplicate") { vm.duplicate() }
                     Control(R.drawable.ic_trash,"Delete selection") { vm.edit(vm.board.marks.filterNot { it.id in vm.selected }) }

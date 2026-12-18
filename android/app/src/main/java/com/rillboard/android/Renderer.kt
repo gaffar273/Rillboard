@@ -69,7 +69,7 @@ class Renderer {
         }
     }
 
-    fun draw(c: Canvas, m: Mark) = with(m) {
+    fun draw(c: Canvas, m: Mark): Unit = with(m) {
         val b = box
         val center = b.center
         c.save()
@@ -86,6 +86,13 @@ class Renderer {
             else -> null
         }
         when (type) {
+            "plot" -> {
+                val graph = requireNotNull(plot)
+                c.translate(start.x,start.y)
+                val scale = delta.x/graph.size.x
+                c.scale(scale,scale)
+                graph.parts.forEach { draw(c,it) }
+            }
             "text" -> {
                 paint.style = Paint.Style.FILL
                 paint.textSize = fontSize
@@ -125,6 +132,13 @@ class Renderer {
                 }
             }
             else -> {
+                fun trace(path: List<Point>) {
+                    path.forEachIndexed { i, p ->
+                        val v = vertex(p)
+                        if (i==0) line.moveTo(v.x,v.y) else line.lineTo(v.x,v.y)
+                    }
+                }
+                geometry?.let { trace(it.outline); line.close() }
                 when (type) {
                     "rectangle" -> line.addRoundRect(b.rect(),3f,3f,Path.Direction.CW)
                     "ellipse" -> line.addOval(b.rect(),Path.Direction.CW)
@@ -153,7 +167,14 @@ class Renderer {
                     paint.color = Color.parseColor(stroke)
                     paint.alpha = opacity*255/100
                 }
+                geometry?.edges?.forEach(::trace)
                 c.drawPath(line,paint)
+                if (geometry != null && geometry.hidden.isNotEmpty()) {
+                    line.rewind()
+                    geometry.hidden.forEach(::trace)
+                    paint.pathEffect = DashPathEffect(floatArrayOf(5f,4f),0f)
+                    c.drawPath(line,paint)
+                }
             }
         }
         paint.pathEffect = null

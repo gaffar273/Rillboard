@@ -25,7 +25,10 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
     private var down = Point(0f,0f)
     private var previous = down
     private var span = 0f
+    private fun marquee() = Bounds(min(down.x,previous.x),min(down.y,previous.y),
+        max(down.x,previous.x),max(down.y,previous.y))
     private var resize: Bounds? = null
+    private val radius get() = if (vm.eraser==Eraser.Brush) vm.brushSize/2 else 11f
     private val camera get() = vm.board.camera
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -59,6 +62,7 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
         outline.style = Paint.Style.STROKE
         outline.strokeWidth = 1.5f*unit
         outline.pathEffect = DashPathEffect(floatArrayOf(5f*unit,3f*unit),0f)
+        if (active == Tool.Select && vm.selected.isEmpty()) canvas.drawRect(marquee().rect(),outline)
         if (active == Tool.Lasso && points.isNotEmpty()) {
             val path = Path()
             path.moveTo(down.x,down.y)
@@ -72,9 +76,10 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
             outline.style = Paint.Style.FILL
             canvas.drawCircle(it.right,it.bottom,7f*unit,outline)
         }
-        if (active == Tool.Eraser) {
+        if (active == Tool.Eraser && vm.eraser==Eraser.Area) canvas.drawRect(marquee().rect(),outline)
+        else if (active == Tool.Eraser) {
             outline.pathEffect = null
-            canvas.drawCircle(previous.x,previous.y,11f*unit,outline)
+            canvas.drawCircle(previous.x,previous.y,radius*unit,outline)
         }
     }
 
@@ -132,18 +137,32 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
                 draft = Mark("pencil",down,vm.color,vm.thickness,delta,points,
                     nib=vm.nib, pressures=pressures, id=draft?.id ?: newId())
             }
-            Tool.Shapes -> draft = Mark(vm.shape.name.lowercase(),down,vm.ink,if(vm.nib==Nib.Highlighter) 2.5f else vm.thickness,delta,
-                fill=if (vm.filled) vm.ink else "transparent")
-            Tool.Eraser -> {
-                val from = previous
-                val count = ceil((p-from).length()*zoom/8f).toInt().coerceIn(1,100)
-                val remaining = preview ?: marks
-                preview = remaining.filterNot { m ->
-                    m.type != "image" && (1..count).any { m.hit(from+(p-from)*(it.toFloat()/count),11f/zoom) }
+            Tool.Shapes -> {
+                val fixed = vm.shape==Shape.Circle || vm.shape==Shape.Square
+                val side = max(abs(delta.x),abs(delta.y))
+                val extent = if (!fixed) delta else Point(if(delta.x<0) -side else side,if(delta.y<0) -side else side)
+                val type = when (vm.shape) {
+                    Shape.Circle -> "ellipse"
+                    Shape.Square -> "rectangle"
+                    else -> vm.shape.key
                 }
+                draft = Mark(type,down,vm.ink,if(vm.nib==Nib.Highlighter) 2.5f else vm.thickness,extent,
+                    fill=if (vm.filled) vm.ink else "transparent")
+            }
+            Tool.Eraser -> if (vm.eraser != Eraser.Area) {
+                val from = previous
+                val count = ceil((p-from).length()*zoom/radius).toInt().coerceIn(1,2048)
+                val path = List(count) { from+(p-from)*((it+1f)/count) }
+                val remaining = preview ?: marks
+                val r = radius/zoom
+                preview = if (vm.eraser==Eraser.Brush) {
+                    path.fold(remaining) { list, at -> list.flatMap { it.cut(at,r) } }
+                } else remaining.filterNot { m -> m.type != "image" && path.any { m.hit(it,r) } }
             }
             Tool.Lasso -> if (points.isEmpty() || (p-previous).length()*zoom >= 2f) points.add(p) else return
-            Tool.Select -> if (vm.selected.isNotEmpty() && delta.length()*zoom > 2) {
+            Tool.Select -> if (vm.selected.isNotEmpty() && delta.length()*zoom <= 2) {
+                preview = null
+            } else if (vm.selected.isNotEmpty()) {
                 val box = resize
                 preview = marks.map { m ->
                     if (m.id !in vm.selected) m
@@ -181,10 +200,16 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
                 vm.choose(Tool.Select)
                 vm.selected = chosen.map { it.id }.toSet()
             }
-            Tool.Select,Tool.Eraser -> preview?.let {
+            Tool.Select,Tool.Eraser -> if (active == Tool.Eraser && vm.eraser==Eraser.Area) {
+                val area = marquee()
+                vm.edit(marks.filterNot { it.type!="image" && area.encloses(it.bounds) })
+            } else if (active == Tool.Select && vm.selected.isEmpty()) {
+                val area = marquee()
+                vm.selected = marks.filter { area.encloses(it.bounds) }.map { it.id }.toSet()
+            } else preview?.let {
                 val chosen = vm.selected
                 vm.edit(it)
-                vm.selected = chosen.filter { id -> it.any { m -> m.id == id } }.toSet()
+                vm.selected = it.map { m -> m.id }.filter { id -> id in chosen }.toSet()
             }
             null -> Unit
         }
@@ -236,14 +261,4 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
         return true
     }
 
-    private fun inside(p: Point, polygon: List<Point>): Boolean {
-        var last = polygon.last()
-        var odd = false
-        for (q in polygon) {
-            if ((q.y > p.y) != (last.y > p.y) &&
-                p.x < (last.x-q.x)*(p.y-q.y)/(last.y-q.y)+q.x) odd = !odd
-            last = q
-        }
-        return odd
-    }
 }

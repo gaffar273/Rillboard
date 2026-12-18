@@ -146,6 +146,9 @@ fun Panels(vm: Workspace, files: Files) {
     val panel=vm.panel ?: return
     val board=vm.board
     val title = when (panel) {
+        Panel.Eraser -> "Eraser"
+        Panel.Graph -> if(vm.editingGraph==null) "Plot functions" else "Edit graph"
+        Panel.Selection -> "Selection"
         Panel.Style -> "Style"
         Panel.Insert -> "Drawing tools"
         Panel.Zoom -> "View"
@@ -172,11 +175,36 @@ fun Panels(vm: Workspace, files: Files) {
                 key(panel) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         when (panel) {
+                            Panel.Eraser -> {
+                                fun use(mode: Eraser) { vm.eraser=mode; vm.choose(Tool.Eraser) }
+                                Item(R.drawable.ic_rectangle,"Object","Remove a whole mark.",vm.eraser==Eraser.Object) { use(Eraser.Object) }
+                                Item(R.drawable.ic_eraser,"Brush","Cut through ink and lines.",vm.eraser==Eraser.Brush) { use(Eraser.Brush) }
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                                    for (size in listOf(8,20,40)) {
+                                        FilterChip(vm.brushSize==size.toFloat(),{
+                                            vm.brushSize=size.toFloat()
+                                            use(Eraser.Brush)
+                                        },{ Text("$size dp") })
+                                    }
+                                }
+                                Item(R.drawable.ic_fit,"Area","Drag around marks to erase.",vm.eraser==Eraser.Area) { use(Eraser.Area) }
+                            }
+                            Panel.Selection -> {
+                                Item(R.drawable.ic_cursor,"Select","Tap a mark or drag a box around several.") { vm.choose(Tool.Select) }
+                                Item(R.drawable.ic_lasso,"Lasso","Draw a loop around marks.") { vm.choose(Tool.Lasso) }
+                                Item(R.drawable.ic_check,"Select all") {
+                                    vm.choose(Tool.Select)
+                                    vm.selected=board.marks.map { it.id }.toSet()
+                                }
+                            }
+                            Panel.Graph -> GraphPanel(vm)
                             Panel.Insert -> {
-                                Item(R.drawable.ic_cursor,"Select and resize") { vm.choose(Tool.Select) }
+                                Item(R.drawable.ic_graph,"Plot functions","Draw one or more curves on shared axes.") { vm.graph() }
+                                Item(R.drawable.ic_lasso,"Selection and lasso") { vm.panel=Panel.Selection }
                                 Item(R.drawable.ic_rectangle,"Shapes and arrows") { vm.panel=Panel.Shapes }
                                 Item(R.drawable.ic_text,"Text") { vm.choose(Tool.Text) }
                                 Item(R.drawable.ic_image,"Insert image",click=files.photo)
+                                Item(R.drawable.ic_eraser,"Eraser options",vm.eraser.name) { vm.panel=Panel.Eraser }
                                 Item(R.drawable.ic_settings,"Style and paper") { vm.panel=Panel.Style }
                                 Item(R.drawable.ic_minus,"Minimize toolbar") { vm.collapsed=true; vm.panel=null }
                             }
@@ -248,9 +276,26 @@ fun Panels(vm: Workspace, files: Files) {
                                     files.export(Format.Drawing)
                                 }
                             }
-                            Panel.Shapes -> Shape.entries.forEach { shape ->
-                                Item(shape.icon,shape.name,selected=vm.shape==shape && vm.tool==Tool.Shapes) {
-                                    vm.shape=shape; vm.choose(Tool.Shapes)
+                            Panel.Shapes -> {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Checkbox(vm.filled,{ vm.filled=it })
+                                    Text("Fill shapes")
+                                }
+                                for ((solid, group) in Shape.entries.groupBy { it.edges.isNotEmpty() }) {
+                                    Text(if (solid) "3D shapes" else "Plane shapes",Modifier.padding(8.dp),color=Muted)
+                                    for (row in group.chunked(3)) Row(Modifier.fillMaxWidth()) {
+                                        for (shape in row) {
+                                            val active = vm.shape==shape && vm.tool==Tool.Shapes
+                                            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                                .background(if(active) Selected else Color.Transparent)
+                                                .clickable { vm.shape=shape; vm.choose(Tool.Shapes) }
+                                                .padding(vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                                Glyph(shape.icon,color=Accent,size=25)
+                                                Text(shape.label,fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                            }
+                                        }
+                                        repeat(3-row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
                                 }
                             }
                             Panel.Style -> Style(vm)
@@ -281,9 +326,11 @@ On tablets, drag the toolbar grip to dock it on any edge. Tap the grip to minimi
 
 Use two fingers to pan and pinch to zoom. The hand tool lets you scroll with one finger.
 
-Select a mark or loop around several with the lasso. Drag to move, or pull the blue handle to resize. Tap text with the text tool to edit it.
+Tap Select and drag a box around marks. Tap Select again for Lasso or Select all. Drag to move, or pull the blue handle to resize. Tap text with the text tool to edit it.
 
-The eraser removes whole strokes. Use Select to delete an image.
+Tap Eraser again to choose Object, Brush or Area. Brush cuts ink and lines. Use Select to delete an image.
+
+Open More tools for shapes and graphs. Select a graph and tap the graph icon to edit its equations or limits.
 
 PDF pages stay behind your ink. Tap the page number to jump. PDF export includes marks inside page boundaries.""",
                                 Modifier.padding(6.dp),fontFamily=Geist,lineHeight=23.sp)
@@ -291,6 +338,42 @@ PDF pages stay behind your ink. Tap the page number to jump. PDF export includes
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GraphPanel(vm: Workspace) {
+    val old = vm.editingGraph?.plot
+    var formulas by remember { mutableStateOf(old?.formulas ?: "sin(x)") }
+    var limits by remember { mutableStateOf(listOf(old?.xmin,old?.xmax,old?.ymin,old?.ymax)
+        .mapIndexed { i,n -> n?.toString() ?: listOf("-6","6","-4","4")[i] }) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Field(formulas,"Functions of x · one per line",multiline=true) { formulas=it; error=null }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.SpaceEvenly) {
+        for (sample in listOf("x^2","sin(x)","1/x","sqrt(x)")) {
+            AssistChip(onClick={ formulas=sample; error=null },label={ Text(sample,fontSize=12.sp) })
+        }
+    }
+    Text("Up to 4 curves · radians · use ^ for powers",fontSize=13.sp,color=Muted)
+    for (axis in 0..1) Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        for (i in 2*axis..2*axis+1) Box(Modifier.weight(1f)) {
+            Field(limits[i],listOf("X min","X max","Y min","Y max")[i]) { value ->
+                limits=limits.toMutableList().apply { set(i,value) }
+                error=null
+            }
+        }
+    }
+    error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+    Done(if (old==null) "Plot graph" else "Update graph") {
+        try {
+            val n=limits.map { it.trim().replace('−','-').toDoubleOrNull()
+                ?: throw IllegalArgumentException("Enter a number for each limit.") }
+            val plot=Plot(formulas,n[0],n[1],n[2],n[3])
+            plot.parts
+            vm.place(plot)
+        } catch (e: IllegalArgumentException) {
+            error=e.message
         }
     }
 }

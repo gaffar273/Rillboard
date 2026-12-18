@@ -19,6 +19,7 @@ object DrawingFile {
             .put("w", delta.x).put("h", delta.y).put("stroke", stroke).put("strokeWidth", width)
             .put("penStyle", nib.name.lowercase()).put("fill", fill).put("opacity", opacity)
             .put("angle", angle).put("rough", 0).put("fillStyle", "solid")
+        if (plot != null) obj.put("plot",plot.json())
         if (image != null) obj.put("src", image)
         if (type == "text") obj.put("text", text).put("fontSize", fontSize)
             .put("fontFace", obj.optString("fontFace", "sans"))
@@ -36,7 +37,10 @@ object DrawingFile {
 
     fun encode(board: Board, local: Boolean = false): String = with(board) {
         val elements = JSONArray()
-        marks.forEach { elements.put(encodeMark(it)) }
+        marks.forEach { mark ->
+            if (!local && mark.plot!=null) mark.plotParts().forEach { elements.put(encodeMark(it)) }
+            else elements.put(encodeMark(mark))
+        }
         JSONObject().put("type", "excalidraw").put("version", 2).put("source", "Rillboard")
             .apply { if (local && pdf != null) put("pageHeights",JSONArray(pdf.pages.map { it.height })) }
             .put("title", title).put("background", background).put("elements", elements)
@@ -46,9 +50,10 @@ object DrawingFile {
 
     private fun mark(o: JSONObject): Mark {
         val type = when (val t = o.getString("type")) {
+            "plot" -> t
             "freedraw" -> "pencil"
             "pencil", "rectangle", "diamond", "ellipse", "line", "arrow", "text", "image", "graphpaper" -> t
-            else -> throw IllegalArgumentException("Unsupported drawing object: $t")
+            else -> if (t in shapesByKey) t else throw IllegalArgumentException("Unsupported drawing object: $t")
         }
         val points = mutableListOf<Point>()
         val pressure = mutableListOf<Float>()
@@ -84,7 +89,8 @@ object DrawingFile {
             o.optInt("opacity",100).coerceIn(0,100), color(o.optString("fill", o.optString("backgroundColor")), "transparent"),
             pressure.takeIf { it.size == points.size }.orEmpty(), image, o.number("angle"),
             o.optString("id").takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,80}")) } ?: newId(),
-            extra.takeIf { it.length() != 0 }?.toString())
+            extra.takeIf { it.length() != 0 }?.toString(),
+            if (type=="plot") Plot.read(o.getJSONObject("plot")).also { it.parts } else null)
     }
 
     // A saved desktop lesson opens as its final continuous drawing. Never replay

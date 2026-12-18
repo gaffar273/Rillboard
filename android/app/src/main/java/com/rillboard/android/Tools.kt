@@ -80,11 +80,16 @@ private fun ToolsBody(vm: Workspace, files: Files, expanded: Boolean, width: Dp,
     }
     Control(icon,pen.name,item,drawing(pen)) { use(pen) }
     Control(R.drawable.ic_highlighter,"Highlighter",item,drawing(Nib.Highlighter)) { use(Nib.Highlighter) }
-    Control(R.drawable.ic_eraser,"Eraser",item,vm.tool==Tool.Eraser) { vm.choose(Tool.Eraser) }
-    Control(R.drawable.ic_lasso,"Lasso",item,vm.tool==Tool.Lasso) { vm.choose(Tool.Lasso) }
+    Control(R.drawable.ic_eraser,"Eraser",item,vm.tool==Tool.Eraser) {
+        if (vm.tool==Tool.Eraser) vm.panel=Panel.Eraser else vm.choose(Tool.Eraser)
+    }
+    Control(R.drawable.ic_cursor,"Select",item,vm.tool==Tool.Select) {
+        if (vm.tool==Tool.Select) vm.panel=Panel.Selection else vm.choose(Tool.Select)
+    }
     if (expanded) {
-        Control(R.drawable.ic_cursor,"Select",item,vm.tool==Tool.Select) { vm.choose(Tool.Select) }
+        Control(R.drawable.ic_lasso,"Lasso",item,vm.tool==Tool.Lasso) { vm.choose(Tool.Lasso) }
         Control(vm.shape.icon,"Shapes",item,vm.tool==Tool.Shapes) { vm.panel=Panel.Shapes }
+        Control(R.drawable.ic_graph,"Plot functions",item) { vm.graph() }
         Control(R.drawable.ic_text,"Text",item,vm.tool==Tool.Text) { vm.choose(Tool.Text) }
         Control(R.drawable.ic_image,"Insert image",item,click=files.photo)
         Box(if(vertical) Modifier.width(25.dp).height(1.dp).background(Edge)
@@ -106,7 +111,7 @@ private fun ToolsBody(vm: Workspace, files: Files, expanded: Boolean, width: Dp,
             .background(Color(android.graphics.Color.parseColor(vm.color)),CircleShape))
     }
     val extra = when (vm.tool) {
-        Tool.Select -> R.drawable.ic_cursor
+        Tool.Lasso -> R.drawable.ic_lasso
         Tool.Text -> R.drawable.ic_text
         Tool.Shapes -> vm.shape.icon
         else -> R.drawable.ic_plus
@@ -125,8 +130,12 @@ fun Tools(vm: Workspace, files: Files) {
         val along = if (vertical) maxHeight else maxWidth
         val expanded = tablet && along >= 620.dp
         val grip = if (tablet) 32.dp else 0.dp
-        val width = minOf(48.dp,(along-32.dp-grip)/(if(expanded) 13 else 7))
+        val count = if (expanded) 15 else 7
         val density = LocalDensity.current
+        // Divide whole pixels so rounding every button cannot clip the last one.
+        val width = with(density) {
+            minOf(48.dp, ((along-34.dp-grip).roundToPx()/count).toDp())
+        }
         val container = constraints
         var drag by remember(dock) { mutableStateOf(Offset.Zero) }
         val alignment = dock.alignment
@@ -149,6 +158,14 @@ fun Tools(vm: Workspace, files: Files) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
+                    if (vm.board.pdf==null) when (vm.tool) {
+                        Tool.Eraser -> {
+                            val mode = if (vm.eraser==Eraser.Brush) "Brush · "+vm.brushSize.toInt()+" dp" else vm.eraser.name
+                            Pill(mode,R.drawable.ic_eraser) { vm.panel=Panel.Eraser }
+                        }
+                        Tool.Select -> Pill("Box or lasso",R.drawable.ic_lasso) { vm.panel=Panel.Selection }
+                        else -> Unit
+                    }
                     vm.board.pdf?.let { pdf ->
                         Surface(onClick={vm.panel=Panel.Page},shape=RoundedCornerShape(12.dp),
                             color=Chrome,border=BorderStroke(1.dp,Edge)) {
@@ -173,7 +190,7 @@ fun Tools(vm: Workspace, files: Files) {
                         .pointerInput(dock,container) {
                             detectDragGestures(onDragCancel={drag=Offset.Zero},onDragEnd={
                                 val px = with(density) { 36.dp.toPx() }
-                                val offset = with(density) { width.toPx() * (if (expanded) 6.5f else 3.5f) }
+                                val offset = with(density) { width.toPx()*count/2f }
                                 val x = when (dock) { Dock.Left -> px; Dock.Right -> container.maxWidth-px; else -> container.maxWidth/2f-offset }
                                 val y = when (dock) { Dock.Top -> px; Dock.Bottom -> container.maxHeight-px; else -> container.maxHeight/2f-offset }
                                 val center = Offset(x,y)+drag

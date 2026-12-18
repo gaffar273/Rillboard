@@ -55,7 +55,7 @@ private class Library(app: Application) {
 }
 
 data class TextRequest(val at: Point, val original: Mark? = null)
-enum class Panel { Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help }
+enum class Panel { Graph, Eraser, Selection, Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help }
 
 class Workspace(app: Application) : AndroidViewModel(app) {
     private val library = Library(app)
@@ -79,6 +79,8 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     }
     var collapsed by mutableStateOf(false)
     var previousNib by mutableStateOf(Nib.Pen)
+    var eraser by mutableStateOf(Eraser.Object)
+    var brushSize by mutableFloatStateOf(20f)
     var shape by mutableStateOf(Shape.Rectangle)
     var ink by mutableStateOf("#17181d")
     var highlight by mutableStateOf("#ffce2e")
@@ -87,6 +89,27 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     var filled by mutableStateOf(false)
     var stylusOnly by mutableStateOf(false)
     var selected by mutableStateOf(emptySet<String>())
+    var editingGraph by mutableStateOf<Mark?>(null)
+    fun graph(mark: Mark? = null) {
+        editingGraph = mark
+        panel = Panel.Graph
+    }
+
+    fun place(graph: Plot) {
+        val original = editingGraph
+        val zoom = board.camera.zoom
+        val scale = original?.let { it.delta.x/graph.size.x } ?:
+            minOf((size.x-52f)/graph.size.x,(size.y-200f).coerceAtLeast(110f)/graph.size.y,1.65f)
+                .coerceAtLeast(.1f)/zoom
+        val extent = graph.size*scale
+        val at = original?.start ?: board.camera.world(Point(size.x/2,(size.y-120f).coerceAtLeast(100f)/2))-extent*.5f
+        val next = Mark("plot",at,"#244bc4",1f,extent,plot=graph,id=original?.id ?: newId())
+        edit(if (original==null) board.marks+next else board.marks.map { if(it.id==original.id) next else it })
+        choose(Tool.Select)
+        selected=setOf(next.id)
+        editingGraph=null
+    }
+
     var textRequest by mutableStateOf(TextRequest(Point(0f,0f)))
     val messages = Channel<String>(Channel.BUFFERED)
     val color get() = if (tool == Tool.Pen && nib == Nib.Highlighter) highlight else ink

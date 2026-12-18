@@ -5,7 +5,6 @@ import kotlin.math.*
 
 enum class Tool { Hand, Select, Lasso, Shapes, Pen, Text, Eraser }
 enum class Nib(val thickness: Float) { Pen(2.5f), Pencil(2f), Marker(6f), Highlighter(16f) }
-enum class Shape { Rectangle, Ellipse, Diamond, Line, Arrow }
 enum class Paper { Plain, Dots, Grid, Ruled }
 
 data class Point(val x: Float, val y: Float) {
@@ -22,6 +21,7 @@ data class Bounds(val left: Float, val top: Float, val right: Float, val bottom:
     val center get() = Point((left + right) / 2, (top + bottom) / 2)
     fun grow(d: Float) = Bounds(left - d, top - d, right + d, bottom + d)
     fun contains(p: Point) = p.x in left..right && p.y in top..bottom
+    fun encloses(b: Bounds) = left <= b.left && top <= b.top && right >= b.right && bottom >= b.bottom
     fun union(other: Bounds) = Bounds(min(left, other.left), min(top, other.top),
         max(right, other.right), max(bottom, other.bottom))
 }
@@ -51,8 +51,12 @@ data class Mark(
     val text: String = "", val fontSize: Float = 22f, val nib: Nib = Nib.Pen,
     val opacity: Int = if (nib == Nib.Highlighter) 32 else 100, val fill: String = "transparent",
     val pressures: List<Float> = emptyList(), val image: String? = null,
-    val angle: Float = 0f, val id: String = newId(), val extra: String? = null
+    val angle: Float = 0f, val id: String = newId(), val extra: String? = null,
+    val plot: Plot? = null
 ) {
+    val geometry = shapesByKey[type]
+    fun vertex(p: Point) = Point(box.left+p.x*box.width,box.top+p.y*box.height)
+
     val box by lazy {
         val end = start + delta
         if (points.isEmpty()) Bounds(min(start.x, end.x), min(start.y, end.y),
@@ -86,7 +90,12 @@ data class Mark(
                 w <= r || h <= r || hypot(x/(w-r), y/(h-r)) >= 1)
             "diamond" -> distance(Point(x,y), Point(0f,h), Point(w,0f)) <= r ||
                 (fill != "transparent" && x/w + y/h <= 1)
-            else -> box.grow(r).contains(p)
+            else -> geometry?.let { shape ->
+                val polygon = shape.outline.map(::vertex)
+                polygon.indices.any { distance(p,polygon[it],polygon[(it+1)%polygon.size])<=r } ||
+                    (shape.edges+shape.hidden).any { distance(p,vertex(it.first()),vertex(it.last()))<=r } ||
+                    (fill!="transparent" && inside(p,polygon))
+            } ?: box.grow(r).contains(p)
         }
     }
 }
@@ -144,4 +153,17 @@ class History {
         past.addLast(change)
         return change.apply(current,false)
     }
+}
+
+val shapesByKey = Shape.entries.filter { it.outline.isNotEmpty() }.associateBy { it.key }
+
+fun inside(p: Point, polygon: List<Point>): Boolean {
+    var last = polygon.last()
+    var odd = false
+    for (q in polygon) {
+        if ((q.y > p.y) != (last.y > p.y) &&
+            p.x < (last.x-q.x)*(p.y-q.y)/(last.y-q.y)+q.x) odd = !odd
+        last = q
+    }
+    return odd
 }

@@ -13,6 +13,7 @@ data class Entry(val id: String, val title: String, val folder: String, val modi
 
 private class Library(app: Application) {
     private val root = File(app.filesDir, "boards").apply { mkdirs() }
+    val versions=Versions(File(app.filesDir,"versions"))
     private val preferences = app.getSharedPreferences("workspace", 0)
     private fun file(id: String) = AtomicFile(File(root, "$id.board"))
 
@@ -34,6 +35,7 @@ private class Library(app: Application) {
     fun select(id: String) { preferences.edit().putString("current", id).apply() }
     fun delete(id: String) {
         file(id).delete()
+        versions.delete(id)
         File(root.parentFile, "$id.pdf").delete()
     }
     fun save(board: Board) {
@@ -55,7 +57,7 @@ private class Library(app: Application) {
 }
 
 data class TextRequest(val at: Point, val original: Mark? = null)
-enum class Panel { Graph, Eraser, Selection, Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help }
+enum class Panel { Replay, Advanced, PdfRange, Calculator, Versions, Restore, Clear, Grid, Library, Properties, Graph, Eraser, Selection, Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help }
 
 class Workspace(app: Application) : AndroidViewModel(app) {
     private val library = Library(app)
@@ -71,6 +73,12 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     var tool by mutableStateOf(Tool.Pen)
     var nib by mutableStateOf(Nib.Pen)
     private val prefs = app.getSharedPreferences("tools",0)
+    var theme by mutableStateOf(prefs.getString("theme","light") ?: "light")
+        private set
+    fun changeTheme(value: String) {
+        theme=value
+        prefs.edit().putString("theme",value).apply()
+    }
     var dock by mutableStateOf(Dock.valueOf(prefs.getString("dock","Bottom")!!))
         private set
     fun setDockPosition(position: Dock) {
@@ -86,11 +94,37 @@ class Workspace(app: Application) : AndroidViewModel(app) {
     var highlight by mutableStateOf("#ffce2e")
     var thickness by mutableFloatStateOf(nib.thickness)
     var fontSize by mutableFloatStateOf(22f)
+    var gridSize by mutableIntStateOf(20)
+    var axes by mutableStateOf(true)
+    var presenting by mutableStateOf(false)
+    var laser by mutableStateOf(false)
+    private var previousCamera=Camera()
+
+    fun present(on: Boolean) {
+        if (on==presenting) return
+        panel=null
+        selected=emptySet()
+        welcome=false
+        laser=false
+        presenting=on
+        if (on) {
+            previousCamera=board.camera
+            setCamera(board.fit(size))
+        } else setCamera(previousCamera)
+    }
+
+    var dash by mutableStateOf("solid")
+    var rough by mutableStateOf(false)
+    var keepTool by mutableStateOf(true)
+    var hatch by mutableStateOf(false)
+    var opacity by mutableIntStateOf(100)
     var filled by mutableStateOf(false)
     var stylusOnly by mutableStateOf(false)
     var selected by mutableStateOf(emptySet<String>())
     var editingGraph by mutableStateOf<Mark?>(null)
+    var graphInput="sin(x)"
     fun graph(mark: Mark? = null) {
+        graphInput="sin(x)"
         editingGraph = mark
         panel = Panel.Graph
     }
@@ -103,8 +137,9 @@ class Workspace(app: Application) : AndroidViewModel(app) {
                 .coerceAtLeast(.1f)/zoom
         val extent = graph.size*scale
         val at = original?.start ?: board.camera.world(Point(size.x/2,(size.y-120f).coerceAtLeast(100f)/2))-extent*.5f
-        val next = Mark("plot",at,"#244bc4",1f,extent,plot=graph,id=original?.id ?: newId())
-        edit(if (original==null) board.marks+next else board.marks.map { if(it.id==original.id) next else it })
+        val next = Mark("plot",at,"#244bc4",1f,extent,plot=graph,angle=original?.angle ?: 0f,id=original?.id ?: newId())
+        if(original==null) addDesign(listOf(next))
+        else edit(board.marks.map {if(it.id==original.id) next else it})
         choose(Tool.Select)
         selected=setOf(next.id)
         editingGraph=null
@@ -138,7 +173,60 @@ class Workspace(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var importUri: android.net.Uri? = null
+    var versions by mutableStateOf(emptyList<Long>())
+    var restoreStamp by mutableLongStateOf(0L)
+    private var nextSnapshot=0L
+    private fun checkpoint() {
+        val current=board
+        val now=System.currentTimeMillis()
+        if (current.marks.isEmpty() || now<nextSnapshot) return
+        nextSnapshot=now+60000
+        jobs.trySend {
+            try { withContext(Dispatchers.IO) { library.versions.save(current) } }
+            catch (_: IOException) { messages.trySend("Couldn’t save an automatic version.") }
+        }
+    }
+
+    fun versions(saveNow: Boolean=false) {
+        loading=true
+        panel=null
+        jobs.trySend {
+            val current=board
+            versions=withContext(Dispatchers.IO) {
+                if(saveNow) library.versions.save(current,true)
+                library.versions.list(current.id)
+            }
+            loading=false
+            panel=Panel.Versions
+        }
+    }
+
+    fun restore() {
+        loading=true
+        panel=null
+        val stamp=restoreStamp
+        jobs.trySend {
+            val current=board
+            val previous=withContext(Dispatchers.IO) {
+                val saved=library.versions.read(current.id,stamp)
+                library.versions.save(current,true)
+                saved.copy(title=current.title,folder=current.folder,pdf=current.pdf)
+            }
+            withContext(Dispatchers.IO) { library.save(previous) }
+            board=previous
+            history=History()
+            selected=emptySet()
+            welcome=false
+            failed=false
+            loading=false
+            nextSnapshot=0L
+            messages.trySend("Version restored. Your previous board is in version history.")
+        }
+    }
+
     fun save() {
+        if (presenting) return
         val pending = board
         val version = ++revision
         jobs.trySend {
@@ -177,6 +265,7 @@ class Workspace(app: Application) : AndroidViewModel(app) {
                 if (deleteCurrent) library.delete(oldId)
                 next
             }
+            nextSnapshot=0L
             board = next
             history = History()
             selected = emptySet()
@@ -196,10 +285,15 @@ class Workspace(app: Application) : AndroidViewModel(app) {
 
     fun setCamera(value: Camera) { board = board.copy(camera = value) }
     fun moveCamera(value: Camera) { setCamera(value); save() }
-    fun update(value: Board) { board = value; save() }
+    fun update(value: Board) {
+        if (value.paper!=board.paper || value.background!=board.background) checkpoint()
+        board = value
+        save()
+    }
 
     fun edit(marks: List<Mark>) {
         if (marks == board.marks) return
+        checkpoint()
         history.record(board.marks,marks)
         selected = emptySet()
         welcome = false
@@ -231,7 +325,11 @@ class Workspace(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val imported = withContext(Dispatchers.IO) { block() }
-                val camera = imported.pdf?.camera(0,size) ?: imported.fit(size)
+                val camera = imported.pdf?.camera(0,size) ?: if ((imported.bounds()?.height ?: 0f) > 1800f) {
+                    val b=requireNotNull(imported.bounds())
+                    val scale=((size.x-36f)/b.width).coerceIn(.02f,2f)
+                    Camera(Point(b.left-18f/scale,b.top-20f/scale),scale)
+                } else imported.fit(size)
                 open(fresh = imported.copy(camera = camera))
             } catch (ex: Exception) {
                 loading = false

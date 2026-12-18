@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src='worker-source.js'></script>
+<script>
+let worker,workerUrl
+function stopCalculation() {
+    if (worker) worker.terminate()
+    worker=null
+    if(workerUrl) URL.revokeObjectURL(workerUrl)
+    workerUrl=null
+}
+function compute() {
+    self.onmessage=({data})=>{
+        const {expression,variable,op,from,to}=data
+        try {
+            if (!/^[a-zA-Z]$/.test(variable)) throw Error("Use a single letter for the variable.")
+            if (!/^[a-z0-9π.+*/^() =,\[\]-]+$/i.test(expression)) throw Error("Check your expression.")
+            const args=[expression.replace(/π/g,'pi')]
+            function bound(raw) {
+                if (!/^[a-z0-9π.+*/^() -]{1,48}$/i.test(raw)) throw Error("Check the limits.")
+                const n=nerdamer(raw.replace(/π/g,'pi'))
+                if (n.variables().length) throw Error("Enter numerical limits.")
+                return n.toString()
+            }
+            if (['diff','integrate','limit','solve'].includes(op)) args.push(variable)
+            if (op==='limit') args.push(bound(from))
+            if (op==='defint') args.push(bound(from),bound(to),variable)
+            if (op==='sum'||op==='product') args.push(variable,bound(from),bound(to))
+            const text=nerdamer(op+'('+args.join(',')+')').toString()
+            if (text.length>4000) throw Error("The result is too long to display.")
+            self.postMessage({text})
+        } catch(e) { self.postMessage({error:e.message}) }
+    }
+}
+function calculate(data) {
+    stopCalculation()
+    window.answer=null
+    const url=URL.createObjectURL(new Blob([RillboardCASSource,'\n;(',compute.toString(),')();'],{type:'text/javascript'}))
+    worker=new Worker(url)
+    workerUrl=url
+    worker.onmessage=e=>{window.answer=e.data;stopCalculation()}
+    worker.onerror=e=>{window.answer={error:e.message || "Couldn't calculate this expression."};stopCalculation()}
+    worker.postMessage(data)
+}
+function plotWorker() {
+    self.onmessage=({data})=>{
+        try {
+            const {kind,a,b}=data
+            const rows=data.expression.trim().split(/\n/).filter(s=>s.trim())
+            if (!rows.length || rows.length>4) throw Error('Enter one to four equations.')
+            const items=Board.graph({...data,x:65,y:40+24*rows.length,width:440,height:360,quality:1000})
+            const frame=items.find(e=>e.type==='rectangle')
+            if (kind!=='none') {
+                const calc=Board.calculus({...data,expression:rows[0],boundary:rows[1]},frame)
+                items.push(...calc.overlay)
+                const y=frame.y+frame.h+36
+                for (const [i,text] of [calc.title,calc.formula].entries())
+                    items.push({...frame,id:Board.id(),x:65,y:y+i*22,type:'text',text,fontSize:16,w:text.length*10,h:22,stroke:'#087e83'})
+                for (const part of calc.solid) items.push({...part,x:65,y:y+52})
+            }
+            if (items.length>1800) throw Error('Too many marks. Increase the spacing or reduce the range.')
+            self.postMessage({elements:items})
+        } catch (e) { self.postMessage({error:e.message}) }
+    }
+}
+function sample(data,source) {
+    stopCalculation()
+    window.answer=null
+    const url=URL.createObjectURL(new Blob([source,'\n;(',plotWorker.toString(),')();'],{type:'text/javascript'}))
+    worker=new Worker(url)
+    workerUrl=url
+    worker.onmessage=e=>{window.answer=e.data;stopCalculation()}
+    worker.onerror=e=>{window.answer={error:e.message || "Graph engine unavailable. Check Android System WebView."};stopCalculation()}
+    worker.postMessage(data)
+}
+</script>

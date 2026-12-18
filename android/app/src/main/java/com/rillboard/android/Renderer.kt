@@ -8,9 +8,23 @@ import kotlin.math.*
 
 fun Bounds.rect() = RectF(left, top, right, bottom)
 
+private fun textTypeface(style: JSONObject?): Typeface {
+    val face = when (style?.optString("fontFace")) {
+        "serif","book" -> Typeface.SERIF
+        "mono" -> Typeface.MONOSPACE
+        "hand" -> Typeface.create("cursive",Typeface.NORMAL)
+        else -> Typeface.DEFAULT
+    }
+    return Typeface.create(face,(if (style?.optBoolean("bold")==true) 1 else 0) +
+        (if (style?.optBoolean("italic")==true) 2 else 0))
+}
+
 fun textMark(text: String, at: Point, size: Float, color: String, original: Mark? = null): Mark {
     val lines = text.lines()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        typeface = textTypeface(original?.style())
+    }
     val mark = original ?: Mark("text", at, color, 1f)
     return mark.copy(text = text, fontSize = size,
         delta = Point(lines.maxOf { paint.measureText(it) }, size * 1.4f * lines.size))
@@ -96,13 +110,7 @@ class Renderer {
             "text" -> {
                 paint.style = Paint.Style.FILL
                 paint.textSize = fontSize
-                val face = when (style?.optString("fontFace")) {
-                    "serif","book" -> Typeface.SERIF
-                    "mono" -> Typeface.MONOSPACE
-                    else -> Typeface.DEFAULT
-                }
-                paint.typeface = Typeface.create(face, (if (style?.optBoolean("bold")==true) 1 else 0) +
-                    (if (style?.optBoolean("italic")==true) 2 else 0))
+                paint.typeface = textTypeface(style)
                 paint.isUnderlineText = style?.optBoolean("underline")==true
                 text.lines().forEachIndexed { i,s -> c.drawText(s,start.x,start.y + fontSize*(1.12f+1.4f*i),paint) }
             }
@@ -162,10 +170,29 @@ class Renderer {
                     paint.style = Paint.Style.FILL
                     paint.color = Color.parseColor(fill)
                     paint.alpha = opacity*255/100
-                    c.drawPath(line,paint)
+                    if (style?.optString("fillStyle")=="hachure") {
+                        c.save()
+                        c.clipPath(line)
+                        paint.style=Paint.Style.STROKE
+                        val effect=paint.pathEffect
+                        paint.pathEffect=null
+                        paint.strokeWidth=1.5f
+                        val step=max(7f,(b.width+b.height)/1000)
+                        for (i in 0..((b.width+b.height)/step).toInt().coerceIn(0,1000)) {
+                            val x=b.left+i*step
+                            c.drawLine(x,b.top,x-b.height,b.bottom,paint)
+                        }
+                        paint.strokeWidth=width
+                        paint.pathEffect=effect
+                        c.restore()
+                    } else c.drawPath(line,paint)
                     paint.style = Paint.Style.STROKE
                     paint.color = Color.parseColor(stroke)
                     paint.alpha = opacity*255/100
+                }
+                if ((style?.optInt("rough") ?: 0)>0) {
+                    val sketch=DiscretePathEffect(10f,1.25f)
+                    paint.pathEffect=paint.pathEffect?.let { ComposePathEffect(it,sketch) } ?: sketch
                 }
                 geometry?.edges?.forEach(::trace)
                 c.drawPath(line,paint)

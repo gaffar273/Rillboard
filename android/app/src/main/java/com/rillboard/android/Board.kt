@@ -3,7 +3,7 @@ package com.rillboard.android
 import java.util.UUID
 import kotlin.math.*
 
-enum class Tool { Hand, Select, Lasso, Shapes, Pen, Text, Eraser }
+enum class Tool { Grid, Laser, Hand, Select, Lasso, Shapes, Pen, Text, Eraser }
 enum class Nib(val thickness: Float) { Pen(2.5f), Pencil(2f), Marker(6f), Highlighter(16f) }
 enum class Paper { Plain, Dots, Grid, Ruled }
 
@@ -103,7 +103,8 @@ data class Mark(
 data class Board(
     val id: String = newId(), val title: String = "Untitled", val folder: String = "",
     val marks: List<Mark> = emptyList(), val paper: Paper = Paper.Plain,
-    val background: String = "#ffffff", val camera: Camera = Camera(), val pdf: Pages? = null
+    val background: String = "#ffffff", val camera: Camera = Camera(), val pdf: Pages? = null,
+    val timeline: String? = null
 ) {
     fun bounds() = marks.map { it.bounds }.reduceOrNull(Bounds::union)
     fun fit(size: Point): Camera {

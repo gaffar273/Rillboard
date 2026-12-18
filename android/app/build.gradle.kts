@@ -12,8 +12,8 @@ android {
         applicationId = "com.rillboard.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     compileOptions {
@@ -33,3 +33,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
+
+// Package the same offline calculator and MIT notice as the desktop build.
+val bundleCalculator by tasks.registering(Sync::class) {
+    from("../../vendor/nerdamer")
+    from("../..") { include("geometry.js","shapes.js","india-boundary.js","THIRD-PARTY-NOTICES.txt") }
+    into(layout.buildDirectory.dir("generated/calculator"))
+}
+android.sourceSets["main"].assets.srcDir(bundleCalculator)
+tasks.named("preBuild").configure { dependsOn(bundleCalculator) }

@@ -2,7 +2,7 @@
 
 Rillboard is an offline whiteboard for Windows, Linux and Android. Write with a pen, sketch diagrams, annotate PDFs, and organize editable boards. All three platforms include graphing, and Windows supports optional live teaching.
 
-[Download Rillboard for Android](https://github.com/gaffar273/Rillboard/releases/download/android-1.1.0/Rillboard.apk) or read the [Android user and build guide](android/README.md).
+[Download Rillboard for Android](https://github.com/gaffar273/Rillboard/releases/download/android-1.2.0/Rillboard.apk) or read the [Android user and build guide](android/README.md).
 
 ## Write on the desktop (Windows)
 

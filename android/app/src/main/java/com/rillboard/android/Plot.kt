@@ -112,6 +112,6 @@ fun Mark.plotParts(): List<Mark> {
     val scale = delta.x/graph.size.x
     return graph.parts.map { part ->
         part.copy(start=start+part.start*scale,delta=part.delta*scale,
-            points=part.points.map { it*scale },fontSize=part.fontSize*scale,width=part.width*scale,id=newId())
+            points=part.points.map { it*scale },fontSize=part.fontSize*scale,width=part.width*scale,id=newId()).rotated(box.center,angle)
     }
 }

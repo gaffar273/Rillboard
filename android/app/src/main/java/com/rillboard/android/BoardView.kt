@@ -62,6 +62,12 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
         outline.style = Paint.Style.STROKE
         outline.strokeWidth = 1.5f*unit
         outline.pathEffect = DashPathEffect(floatArrayOf(5f*unit,3f*unit),0f)
+        if (active == Tool.Laser) {
+            val dot=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xffe03131.toInt() }
+            canvas.drawCircle(previous.x,previous.y,6f*unit,dot)
+            dot.alpha=50
+            canvas.drawCircle(previous.x,previous.y,14f*unit,dot)
+        }
         if (active == Tool.Select && vm.selected.isEmpty()) canvas.drawRect(marquee().rect(),outline)
         if (active == Tool.Lasso && points.isNotEmpty()) {
             val path = Path()
@@ -100,6 +106,7 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
         val type = e.getToolType(index)
         stylus = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
         active = when {
+            vm.presenting -> if(vm.laser) Tool.Laser else Tool.Hand
             type == MotionEvent.TOOL_TYPE_ERASER -> Tool.Eraser
             !stylus && vm.stylusOnly -> Tool.Hand
             else -> vm.tool
@@ -135,8 +142,10 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
                 points.add(delta)
                 if (stylus && vm.nib == Nib.Pencil) pressures.add(pressure.coerceIn(.05f,1f))
                 draft = Mark("pencil",down,vm.color,vm.thickness,delta,points,
-                    nib=vm.nib, pressures=pressures, id=draft?.id ?: newId())
+                    nib=vm.nib, opacity=if(vm.nib==Nib.Highlighter) 32 else vm.opacity, pressures=pressures, id=draft?.id ?: newId())
             }
+            Tool.Grid -> draft=Mark("graphpaper",down,vm.ink,1f,delta)
+                .withStyle("gridSize" to vm.gridSize,"showAxes" to vm.axes)
             Tool.Shapes -> {
                 val fixed = vm.shape==Shape.Circle || vm.shape==Shape.Square
                 val side = max(abs(delta.x),abs(delta.y))
@@ -147,7 +156,8 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
                     else -> vm.shape.key
                 }
                 draft = Mark(type,down,vm.ink,if(vm.nib==Nib.Highlighter) 2.5f else vm.thickness,extent,
-                    fill=if (vm.filled) vm.ink else "transparent")
+                    fill=if (vm.filled) vm.ink else "transparent",opacity=vm.opacity)
+                    .withStyle("rough" to if(vm.rough) 1 else 0,"dash" to vm.dash,"fillStyle" to if(vm.hatch) "hachure" else "solid")
             }
             Tool.Eraser -> if (vm.eraser != Eraser.Area) {
                 val from = previous
@@ -183,10 +193,21 @@ class BoardView(context: Context, private val vm: Workspace) : View(context) {
     private fun finish() {
         val marks = vm.board.marks
         when (active) {
+            Tool.Laser -> Unit
+            Tool.Grid -> draft?.let {
+                if (min(abs(it.delta.x),abs(it.delta.y))*camera.zoom>10) {
+                    vm.edit(marks+it)
+                    vm.choose(Tool.Pen)
+                }
+            }
             Tool.Hand -> vm.save()
             Tool.Pen,Tool.Shapes -> draft?.let { m ->
                 if (active == Tool.Pen || m.delta.length()*camera.zoom > 3)
                     vm.edit(marks + m.copy(points=points.toList(),pressures=pressures.toList()))
+                if (active==Tool.Shapes && !vm.keepTool && m.delta.length()*camera.zoom>3) {
+                    vm.choose(Tool.Select)
+                    vm.selected=setOf(m.id)
+                }
             }
             Tool.Text -> {
                 val original = marks.lastOrNull { it.type=="text" && it.hit(down,5f/camera.zoom) }

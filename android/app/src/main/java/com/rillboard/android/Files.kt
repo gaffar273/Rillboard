@@ -14,6 +14,7 @@ import java.io.OutputStream
 import kotlin.math.*
 
 enum class Format(val mime: String, val extension: String) {
+    SVG("image/svg+xml","svg"), Transparent("image/png","png"),
     Drawing("application/octet-stream","excalidraw"), PNG("image/png","png"), PDF("application/pdf","pdf")
 }
 
@@ -35,7 +36,7 @@ private fun ContentResolver.bytes(uri: Uri): ByteArray {
     return out.toByteArray()
 }
 
-private fun Bitmap.asMark(at: Point, width: Float, document: Boolean): Mark {
+fun Bitmap.asMark(at: Point, width: Float, document: Boolean): Mark {
     val out = ByteArrayOutputStream()
     val png = !document && hasAlpha()
     compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,88,out)
@@ -52,15 +53,37 @@ fun ContentResolver.photo(uri: Uri, board: Board, size: Point): Mark {
     return img.asMark(center-Point(width,width*img.height/img.width)*.5f,width,false)
 }
 
-fun Context.importBoard(uri: Uri): Board = with(contentResolver) {
+fun Context.importBoard(uri: Uri, range: IntRange?=null): Board = with(contentResolver) {
     val filename = name(uri)
     val title = filename.substringBeforeLast('.')
+    if (filename.endsWith(".docx",true) || filename.endsWith(".pptx",true)) {
+        val temp=java.io.File.createTempFile("office",".zip",cacheDir)
+        try {
+            requireNotNull(openInputStream(uri)).use { input -> temp.outputStream().use { input.copyTo(it) } }
+            return officeBoard(temp,title,filename.endsWith(".pptx",true))
+        } finally { temp.delete() }
+    }
     if (!filename.endsWith(".pdf",true) && getType(uri)!="application/pdf")
         return DrawingFile.decode(requireNotNull(openInputStream(uri)).bufferedReader().use { it.readText() },title)
     val board = Board(title=title, background="#e8e9ec")
     val file = pdfFile(board.id)
     try {
         requireNotNull(openInputStream(uri)).use { input -> file.outputStream().use { input.copyTo(it) } }
+        if (range!=null) {
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this@importBoard)
+            val memory=com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly().setTempDir(cacheDir)
+            val subset=java.io.File.createTempFile("range",".pdf",cacheDir)
+            try {
+                com.tom_roush.pdfbox.pdmodel.PDDocument.load(file,memory).use { doc ->
+                    require(!range.isEmpty() && range.first>=1 && range.last<=doc.numberOfPages) {
+                        "Choose pages between 1 and "+doc.numberOfPages+"."
+                    }
+                    for (i in doc.numberOfPages downTo 1) if(i !in range) doc.removePage(i-1)
+                    doc.save(subset)
+                }
+                subset.copyTo(file,overwrite=true)
+            } finally { subset.delete() }
+        }
         val pages = file.renderer().use { pdf ->
             Pages(List(pdf.pageCount) { i -> pdf.openPage(i).use { 600f * it.height / it.width } })
         }
@@ -72,7 +95,11 @@ fun Context.importBoard(uri: Uri): Board = with(contentResolver) {
 }
 
 fun Board.export(context: Context, format: Format, output: OutputStream) {
-    if (pdf != null && format != Format.Drawing) {
+    if (format==Format.SVG) {
+        writeSvg(output.bufferedWriter())
+        return
+    }
+    if (pdf != null && format != Format.Drawing && format!=Format.Transparent) {
         exportDocument(context,format,output)
         return
     }
@@ -82,14 +109,15 @@ fun Board.export(context: Context, format: Format, output: OutputStream) {
     }
     val region = bounds()?.grow(20f) ?: Bounds(0f,0f,600f,800f)
     val renderer = Renderer()
-    if (format == Format.PNG) {
+    if (format == Format.PNG || format==Format.Transparent) {
         val scale = min(3f, min(4096f/max(region.width,region.height),sqrt(8e6f/(region.width*region.height))))
         val img = Bitmap.createBitmap(ceil(region.width*scale).toInt().coerceAtLeast(1),
             ceil(region.height*scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(img)
         canvas.scale(scale,scale)
         canvas.translate(-region.left,-region.top)
-        renderer.render(canvas,this,region,scale)
+        if (format==Format.Transparent) renderer.drawMarks(canvas,marks,region)
+        else renderer.render(canvas,this,region,scale)
         check(img.compress(Bitmap.CompressFormat.PNG,100,output))
         img.recycle()
     } else {

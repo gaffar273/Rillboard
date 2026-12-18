@@ -111,6 +111,7 @@ private fun ToolsBody(vm: Workspace, files: Files, expanded: Boolean, width: Dp,
             .background(Color(android.graphics.Color.parseColor(vm.color)),CircleShape))
     }
     val extra = when (vm.tool) {
+        Tool.Grid -> R.drawable.ic_grid
         Tool.Lasso -> R.drawable.ic_lasso
         Tool.Text -> R.drawable.ic_text
         Tool.Shapes -> vm.shape.icon
@@ -177,10 +178,10 @@ fun Tools(vm: Workspace, files: Files) {
             }
         }
         if (vm.collapsed) {
-            Surface(palette,shape=CircleShape,shadowElevation=5.dp,color=Color.White) {
+            Surface(palette,shape=CircleShape,shadowElevation=5.dp,color=MaterialTheme.colorScheme.surface) {
                 Control(R.drawable.ic_pencil,"Expand tools",Modifier.size(50.dp),true) { vm.collapsed=false }
             }
-        } else Surface(palette,shape=RoundedCornerShape(20.dp),color=Color.White,
+        } else Surface(palette,shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surface,
             shadowElevation=6.dp,border=BorderStroke(1.dp,Edge)) {
             val handle: @Composable ()->Unit = {
                 if (tablet) {

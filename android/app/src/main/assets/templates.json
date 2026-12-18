@@ -1,0 +1,694 @@
+[
+ {
+  "title": "Kanban board",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 220,
+    "h": 340,
+    "fill": "#e5dbff",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 18,
+    "y": 15,
+    "w": 0,
+    "h": 0,
+    "text": "To do",
+    "fontSize": 24
+   },
+   {
+    "type": "rectangle",
+    "x": 16,
+    "y": 75,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 30,
+    "y": 96,
+    "w": 0,
+    "h": 0,
+    "text": "First task",
+    "fontSize": 20
+   },
+   {
+    "type": "rectangle",
+    "x": 16,
+    "y": 190,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 30,
+    "y": 211,
+    "w": 0,
+    "h": 0,
+    "text": "Next step",
+    "fontSize": 20
+   },
+   {
+    "type": "rectangle",
+    "x": 240,
+    "y": 0,
+    "w": 220,
+    "h": 340,
+    "fill": "#a5d8ff",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 258,
+    "y": 15,
+    "w": 0,
+    "h": 0,
+    "text": "In progress",
+    "fontSize": 24
+   },
+   {
+    "type": "rectangle",
+    "x": 256,
+    "y": 75,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 270,
+    "y": 96,
+    "w": 0,
+    "h": 0,
+    "text": "First task",
+    "fontSize": 20
+   },
+   {
+    "type": "rectangle",
+    "x": 256,
+    "y": 190,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 270,
+    "y": 211,
+    "w": 0,
+    "h": 0,
+    "text": "Next step",
+    "fontSize": 20
+   },
+   {
+    "type": "rectangle",
+    "x": 480,
+    "y": 0,
+    "w": 220,
+    "h": 340,
+    "fill": "#d3f9d8",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 498,
+    "y": 15,
+    "w": 0,
+    "h": 0,
+    "text": "Done",
+    "fontSize": 24
+   },
+   {
+    "type": "rectangle",
+    "x": 496,
+    "y": 75,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 510,
+    "y": 96,
+    "w": 0,
+    "h": 0,
+    "text": "First task",
+    "fontSize": 20
+   },
+   {
+    "type": "rectangle",
+    "x": 496,
+    "y": 190,
+    "w": 188,
+    "h": 95,
+    "fill": "#ffffff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 510,
+    "y": 211,
+    "w": 0,
+    "h": 0,
+    "text": "Next step",
+    "fontSize": 20
+   }
+  ]
+ },
+ {
+  "title": "Weekly planner",
+  "elements": [
+   {
+    "type": "text",
+    "x": 0,
+    "y": -60,
+    "w": 0,
+    "h": 0,
+    "text": "My week · Make room for what matters",
+    "fontSize": 28
+   },
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 155,
+    "h": 310,
+    "fill": "#fff3bf",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 10,
+    "y": 16,
+    "w": 0,
+    "h": 0,
+    "text": "Monday",
+    "fontSize": 20
+   },
+   {
+    "type": "text",
+    "x": 12,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Top priority\n\nNotes & ideas",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 170,
+    "y": 0,
+    "w": 155,
+    "h": 310,
+    "fill": "#e5dbff",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 180,
+    "y": 16,
+    "w": 0,
+    "h": 0,
+    "text": "Tuesday",
+    "fontSize": 20
+   },
+   {
+    "type": "text",
+    "x": 182,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Top priority\n\nNotes & ideas",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 340,
+    "y": 0,
+    "w": 155,
+    "h": 310,
+    "fill": "#fff3bf",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 350,
+    "y": 16,
+    "w": 0,
+    "h": 0,
+    "text": "Wednesday",
+    "fontSize": 20
+   },
+   {
+    "type": "text",
+    "x": 352,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Top priority\n\nNotes & ideas",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 510,
+    "y": 0,
+    "w": 155,
+    "h": 310,
+    "fill": "#e5dbff",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 520,
+    "y": 16,
+    "w": 0,
+    "h": 0,
+    "text": "Thursday",
+    "fontSize": 20
+   },
+   {
+    "type": "text",
+    "x": 522,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Top priority\n\nNotes & ideas",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 680,
+    "y": 0,
+    "w": 155,
+    "h": 310,
+    "fill": "#fff3bf",
+    "fillStyle": "solid",
+    "stroke": "#868e96"
+   },
+   {
+    "type": "text",
+    "x": 690,
+    "y": 16,
+    "w": 0,
+    "h": 0,
+    "text": "Friday",
+    "fontSize": 20
+   },
+   {
+    "type": "text",
+    "x": 692,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Top priority\n\nNotes & ideas",
+    "fontSize": 16
+   }
+  ]
+ },
+ {
+  "title": "Project canvas",
+  "elements": [
+   {
+    "type": "text",
+    "x": 0,
+    "y": -65,
+    "w": 0,
+    "h": 0,
+    "text": "Project canvas",
+    "fontSize": 32,
+    "stroke": "#187569"
+   },
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 310,
+    "h": 190,
+    "fill": "#e5dbff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 20,
+    "w": 0,
+    "h": 0,
+    "text": "Goal",
+    "fontSize": 26
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Add your ideas here",
+    "fontSize": 18
+   },
+   {
+    "type": "rectangle",
+    "x": 330,
+    "y": 0,
+    "w": 310,
+    "h": 190,
+    "fill": "#a5d8ff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 350,
+    "y": 20,
+    "w": 0,
+    "h": 0,
+    "text": "People",
+    "fontSize": 26
+   },
+   {
+    "type": "text",
+    "x": 350,
+    "y": 85,
+    "w": 0,
+    "h": 0,
+    "text": "Add your ideas here",
+    "fontSize": 18
+   },
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 210,
+    "w": 310,
+    "h": 190,
+    "fill": "#ffec99",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 230,
+    "w": 0,
+    "h": 0,
+    "text": "Milestones",
+    "fontSize": 26
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 295,
+    "w": 0,
+    "h": 0,
+    "text": "Add your ideas here",
+    "fontSize": 18
+   },
+   {
+    "type": "rectangle",
+    "x": 330,
+    "y": 210,
+    "w": 310,
+    "h": 190,
+    "fill": "#d3f9d8",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "text",
+    "x": 350,
+    "y": 230,
+    "w": 0,
+    "h": 0,
+    "text": "Next steps",
+    "fontSize": 26
+   },
+   {
+    "type": "text",
+    "x": 350,
+    "y": 295,
+    "w": 0,
+    "h": 0,
+    "text": "Add your ideas here",
+    "fontSize": 18
+   }
+  ]
+ },
+ {
+  "title": "Flowchart",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 130,
+    "h": 62,
+    "fill": "#d0bfff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "arrow",
+    "x": 140,
+    "y": 31,
+    "w": 66,
+    "h": 0
+   },
+   {
+    "type": "diamond",
+    "x": 220,
+    "y": -10,
+    "w": 100,
+    "h": 82,
+    "fill": "#ffec99",
+    "fillStyle": "solid"
+   }
+  ]
+ },
+ {
+  "title": "Sticky note",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 140,
+    "fill": "#ffec99",
+    "fillStyle": "solid",
+    "stroke": "#e0b350"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 35,
+    "w": 110,
+    "h": 60,
+    "text": "A bright\nnew idea",
+    "fontSize": 20,
+    "stroke": "#735d2c"
+   }
+  ]
+ },
+ {
+  "title": "To-do list",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 180,
+    "h": 145,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "rectangle",
+    "x": 17,
+    "y": 23,
+    "w": 15,
+    "h": 15,
+    "stroke": "#187569"
+   },
+   {
+    "type": "text",
+    "x": 43,
+    "y": 16,
+    "w": 126,
+    "h": 28,
+    "text": "First idea",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 17,
+    "y": 59,
+    "w": 15,
+    "h": 15,
+    "stroke": "#187569"
+   },
+   {
+    "type": "text",
+    "x": 43,
+    "y": 52,
+    "w": 126,
+    "h": 28,
+    "text": "Next step",
+    "fontSize": 16
+   },
+   {
+    "type": "rectangle",
+    "x": 17,
+    "y": 95,
+    "w": 15,
+    "h": 15,
+    "stroke": "#187569"
+   },
+   {
+    "type": "text",
+    "x": 43,
+    "y": 88,
+    "w": 126,
+    "h": 28,
+    "text": "Make it happen",
+    "fontSize": 16
+   }
+  ]
+ },
+ {
+  "title": "Mind map",
+  "elements": [
+   {
+    "type": "ellipse",
+    "x": 70,
+    "y": 40,
+    "w": 120,
+    "h": 65,
+    "fill": "#a5d8ff",
+    "fillStyle": "solid"
+   },
+   {
+    "type": "line",
+    "x": 70,
+    "y": 70,
+    "w": -50,
+    "h": -50,
+    "stroke": "#187569"
+   },
+   {
+    "type": "line",
+    "x": 190,
+    "y": 70,
+    "w": 50,
+    "h": -50,
+    "stroke": "#187569"
+   },
+   {
+    "type": "line",
+    "x": 130,
+    "y": 105,
+    "w": 0,
+    "h": 45,
+    "stroke": "#187569"
+   },
+   {
+    "type": "text",
+    "x": 92,
+    "y": 58,
+    "w": 80,
+    "h": 32,
+    "text": "Big idea",
+    "fontSize": 20
+   }
+  ]
+ },
+ {
+  "title": "Browser window",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 230,
+    "h": 155,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "line",
+    "x": 0,
+    "y": 30,
+    "w": 230,
+    "h": 0,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "ellipse",
+    "x": 15,
+    "y": 11,
+    "w": 7,
+    "h": 7,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "ellipse",
+    "x": 29,
+    "y": 11,
+    "w": 7,
+    "h": 7,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "ellipse",
+    "x": 43,
+    "y": 11,
+    "w": 7,
+    "h": 7,
+    "stroke": "#868e96"
+   },
+   {
+    "type": "rectangle",
+    "x": 17,
+    "y": 47,
+    "w": 196,
+    "h": 85,
+    "stroke": "#b197fc",
+    "fill": "#e5dbff"
+   }
+  ]
+ },
+ {
+  "title": "Idea card",
+  "elements": [
+   {
+    "type": "rectangle",
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 120,
+    "fill": "#d3f9d8",
+    "fillStyle": "solid",
+    "stroke": "#51a36a"
+   },
+   {
+    "type": "text",
+    "x": 23,
+    "y": 25,
+    "w": 145,
+    "h": 65,
+    "text": "What if we\ntried this?",
+    "fontSize": 22,
+    "stroke": "#2b6b3d"
+   }
+  ]
+ }
+]

@@ -18,7 +18,7 @@ object DrawingFile {
         obj.put("id", id).put("type", type).put("x", start.x).put("y", start.y)
             .put("w", delta.x).put("h", delta.y).put("stroke", stroke).put("strokeWidth", width)
             .put("penStyle", nib.name.lowercase()).put("fill", fill).put("opacity", opacity)
-            .put("angle", angle).put("rough", 0).put("fillStyle", "solid")
+            .put("angle", angle).put("rough", obj.optInt("rough",0)).put("fillStyle", obj.optString("fillStyle","solid"))
         if (plot != null) obj.put("plot",plot.json())
         if (image != null) obj.put("src", image)
         if (type == "text") obj.put("text", text).put("fontSize", fontSize)
@@ -42,6 +42,7 @@ object DrawingFile {
             else elements.put(encodeMark(mark))
         }
         JSONObject().put("type", "excalidraw").put("version", 2).put("source", "Rillboard")
+            .apply { if(local && timeline!=null) put("timeline",timeline) }
             .apply { if (local && pdf != null) put("pageHeights",JSONArray(pdf.pages.map { it.height })) }
             .put("title", title).put("background", background).put("elements", elements)
             .put("paper", paper.name).put("viewX", camera.origin.x).put("viewY", camera.origin.y)
@@ -82,9 +83,13 @@ object DrawingFile {
         for (key in listOf("bold","italic","underline","fontFace","dash","gridSize","showAxes","documentPage","plotCurve")) {
             if (o.has(key)) extra.put(key, o.get(key))
         }
+        if (o.optInt("rough")>0) extra.put("rough",1)
+        if (o.optString("fillStyle")=="hachure") {
+            extra.put("fillStyle","hachure")
+        }
         return Mark(type, start, color(o.optString("stroke",o.optString("strokeColor")), "#17181d"),
             o.number("strokeWidth",2f).coerceIn(.5f,20f), delta, points, o.optString("text"),
-            o.number("fontSize",22f).coerceIn(8f,200f),
+            o.number("fontSize",22f).coerceIn(.1f,10000f),
             Nib.entries.find { it.name.equals(o.optString("penStyle"), true) } ?: Nib.Pen,
             o.optInt("opacity",100).coerceIn(0,100), color(o.optString("fill", o.optString("backgroundColor")), "transparent"),
             pressure.takeIf { it.size == points.size }.orEmpty(), image, o.number("angle"),
@@ -95,10 +100,10 @@ object DrawingFile {
 
     // A saved desktop lesson opens as its final continuous drawing. Never replay
     // actions against a student's current board or change the source file.
-    private fun lesson(steps: JSONArray): JSONArray {
+    private fun lesson(steps: JSONArray, count: Int=steps.length()): JSONArray {
         val items = linkedMapOf<String,JSONObject>()
         fun add(o: JSONObject) { items[o.getString("id")] = o }
-        for (i in 0 until steps.length()) {
+        for (i in 0 until count) {
             val step = steps.getJSONObject(i)
             step.optJSONArray("snapshot")?.let { snap ->
                 items.clear()
@@ -124,7 +129,29 @@ object DrawingFile {
 
     fun decode(json: String, fallbackName: String = "Untitled", local: Boolean = false): Board {
         val obj = JSONObject(json)
-        val array = obj.optJSONArray("elements") ?: lesson(obj.getJSONArray("steps"))
+        val steps=obj.optJSONArray("steps")
+        val timeline=if(local) obj.optString("timeline").takeIf { it.isNotEmpty() }
+            else steps?.takeIf { it.length()>0 && !obj.has("elements") }?.toString()
+        val array = obj.optJSONArray("elements") ?: lesson(requireNotNull(steps))
+        val heights = if (local) obj.optJSONArray("pageHeights") else null
+        return Board(pdf = heights?.let { Pages(List(it.length()) { i -> it.getDouble(i).toFloat() }) },
+            title = obj.optString("title").trim().ifBlank { fallbackName },timeline=timeline,
+            marks = readMarks(array), paper = Paper.entries.find { it.name == obj.optString("paper") } ?: Paper.Plain,
+            background = color(obj.optString("background"), "#ffffff"),
+            camera = if (local) Camera(Point(obj.number("viewX"), obj.number("viewY")),
+                obj.number("zoom",1f).coerceIn(.02f,10f)) else Camera())
+    }
+
+    data class Frame(val marks: List<Mark>, val caption: String, val duration: Long, val count: Int)
+
+    fun frame(timeline: String,index: Int): Frame {
+        val steps=JSONArray(timeline)
+        val step=steps.getJSONObject(index)
+        return Frame(readMarks(lesson(steps,index+1)),step.optString("caption"),
+            step.optLong("durationMs",4000L).coerceIn(1000L,60000L),steps.length())
+    }
+
+    private fun readMarks(array: JSONArray): List<Mark> {
         val ids = hashSetOf<String>()
         val marks = buildList {
             for (i in 0 until array.length()) {
@@ -135,11 +162,6 @@ object DrawingFile {
                 }
             }
         }
-        val heights = if (local) obj.optJSONArray("pageHeights") else null
-        return Board(pdf = heights?.let { Pages(List(it.length()) { i -> it.getDouble(i).toFloat() }) }, title = obj.optString("title").trim().ifBlank { fallbackName },
-            marks = marks, paper = Paper.entries.find { it.name == obj.optString("paper") } ?: Paper.Plain,
-            background = color(obj.optString("background"), "#ffffff"),
-            camera = if (local) Camera(Point(obj.number("viewX"), obj.number("viewY")),
-                obj.number("zoom",1f).coerceIn(.02f,10f)) else Camera())
+        return marks
     }
 }

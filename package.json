@@ -13,5 +13,5 @@
     "verify:teacher": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File windows/verify-teacher.ps1",
     "verify:bridge": "node qa/conversation-bridge.cjs"
   },
-  "license": "SEE LICENSE IN LICENSE"
+  "license": "MIT"
 }

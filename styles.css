@@ -234,8 +234,6 @@ body.dark #workspace:has(#welcome:not([hidden])) #canvas {
 .settings-row p,.settings-row small,.connection-copy {display:block;font-size:13px;line-height:1.55;margin:5px 0;color:var(--muted)}
 .settings-row select {max-width:55%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:inherit;font-size:13px}
 #plugin-state {font-size:12px;color:var(--accent)}
-.license-details summary {cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;padding:9px 0}
-.license-details pre {white-space:pre-line;overflow-wrap:anywhere;user-select:text;font:14px/1.6 var(--ui-font);background:var(--subtle);border-radius:8px;padding:16px;margin:4px 0 0}
 #bridge-command {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--subtle);border-radius:8px;padding:14px;font:12px/1.5 Consolas,monospace;user-select:text}
 .connection-copy {margin:16px 0}
 #plugin-error {color:#b64529;font-size:13px}

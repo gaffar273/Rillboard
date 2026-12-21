@@ -1,4 +1,4 @@
-Rillboard is an independent whiteboard. See LICENSE for Rillboard terms and earlier MIT notices.
+Rillboard is an independent whiteboard. Drawing implementation: MIT, see LICENSE.
 
 India outline made with Natural Earth v5.1.2, Admin 0 Countries (India point of view). Public-domain data, projected and scaled for the graph tool.
 https://www.naturalearthdata.com/about/terms-of-use/

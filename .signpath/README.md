@@ -1,10 +1,19 @@
 # Signing Rillboard with SignPath
 
-The Rillboard Educational Use License restricts modification and commercial use. The previous open-source signing application instructions applied to MIT releases only.
+Rillboard applies to the [SignPath Foundation](https://signpath.org) for free code signing of open-source software. Until signing is configured, `.github/workflows/release.yml` builds and publishes unsigned files.
 
-## 1. Confirm signing eligibility
+## 1. Apply
 
-Confirm that the signing provider accepts the current [license](../LICENSE) before enabling signing.
+Apply at <https://signpath.org/apply> with:
+
+- **Project:** Rillboard, <https://github.com/gaffar273/Rillboard>
+- **License:** MIT
+- **Description:** An offline whiteboard for Windows and Linux with pen input, graphing and optional live teaching.
+- **Build system:** GitHub Actions, workflow `.github/workflows/release.yml`
+- **Download page:** <https://agslabs.tech/product/rillboard>
+- **Code signing policy:** the *Code signing policy* section of the main README
+
+SignPath reviews the project and may ask for changes. Turn on multi-factor authentication for your GitHub and SignPath accounts.
 
 ## 2. Configure the SignPath project
 

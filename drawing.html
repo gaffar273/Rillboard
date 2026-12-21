@@ -227,6 +227,56 @@
         <div class="settings-row"><div><strong>Teaching</strong><p>Share a lesson board with a teacher in your connected AI app.</p><span id="plugin-state" role="status">Checking connector</span></div><button class="button primary" id="plugin-toggle">Add teaching</button></div>
         <label class="settings-row" data-teaching-setting hidden><span><strong>Writing animation</strong><small>How new lesson steps appear.</small></span><select id="writing-mode"><option value="quick">Quick reveal</option><option value="instant">Instant</option></select></label>
       </section><section class="settings-section" data-teaching-setting hidden><h3>Teacher connection</h3><div class="settings-row"><div><strong>Connect a client</strong><p>Use a chat app that supports a local MCP server.</p></div><button class="button" id="guide-open">Set up</button></div></section><p id="plugin-error" role="alert"></p>
+      <section class="settings-section" aria-labelledby="license-title">
+        <h3 id="license-title">Rillboard Educational Use License</h3>
+        <p class="connection-copy">You can study the source and use unmodified Rillboard for free in noncommercial teaching and learning. You need written permission to modify, redistribute, sell or use it commercially.</p>
+        <details class="license-details">
+          <summary>Read the full license</summary>
+          <pre tabindex="0">Rillboard Educational Use License
+
+Copyright (c) 2026 Rillboard contributors
+
+You may view and study the source code. You may download, build, install
+and run unmodified Rillboard free of charge for noncommercial education,
+including classroom teaching and personal study. You may make the copies
+needed for these activities. Keep all copyright and license notices intact.
+
+You must obtain prior written permission from the relevant copyright
+holders before you modify Rillboard, create derivative works, redistribute
+copies, sell or sublicense it, or use it for any commercial purpose.
+This includes using Rillboard to provide paid courses or services.
+Any other use outside the permissions above also requires written permission.
+You may share a link to the official repository or download page.
+
+To request permission, describe your proposed use at
+https://github.com/gaffar273/Rillboard/issues
+A request alone does not grant permission.
+
+These terms apply to Rillboard code and documentation distributed under
+this license. They do not restrict your own drawings, lessons or exports.
+Third-party components retain their own licenses. Nothing here limits
+rights granted by applicable law or by a separate license.
+
+Rillboard is provided "as is", without warranties of any kind. To the
+extent allowed by law, the authors and copyright holders are not liable
+for claims or damages arising from use of the software.
+
+Earlier MIT-licensed material
+----------------------------
+The following notice applies only to material previously released under
+MIT. Those permissions remain in effect for that material.
+
+MIT License
+
+Copyright (c) 2026 Local Sketchboard contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre>
+        </details>
+      </section>
     </dialog>
     <dialog id="connection-dialog" aria-labelledby="connection-title"><div class="dialog-heading"><h2 id="connection-title">Connect an assistant</h2><button class="icon-button" id="guide-close" data-icon="close" aria-label="Close guide"></button></div>
       <label class="settings-row"><strong>Client</strong><select id="bridge-client"><option value="other">Any local MCP client</option><option value="codex">ChatGPT / Codex</option><option value="gemini">Gemini CLI</option><option value="claude">Claude Desktop</option></select></label>

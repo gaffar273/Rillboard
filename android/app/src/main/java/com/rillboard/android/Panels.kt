@@ -196,6 +196,7 @@ fun Panels(vm: Workspace, files: Files) {
         Panel.Templates -> "Templates"
         Panel.Page -> "Go to page"
         Panel.Help -> "Using Rillboard"
+        Panel.License -> "License"
     }
     Dialog({ vm.panel=null },properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.padding(horizontal=16.dp,vertical=20.dp).widthIn(max=460.dp).fillMaxWidth(),
@@ -327,6 +328,7 @@ fun Panels(vm: Workspace, files: Files) {
                                 Item(R.drawable.ic_export,"Export") { vm.panel=Panel.Export }
                                 HorizontalDivider(color=Edge)
                                 Item(R.drawable.ic_shield,"Using Rillboard") { vm.panel=Panel.Help }
+                                Item(R.drawable.ic_file,"License","Rillboard Educational Use License") { vm.panel=Panel.License }
                                 Item(R.drawable.ic_eraser,"Clear canvas") { vm.panel=Panel.Clear }
                                 Item(R.drawable.ic_trash,"Delete board") { vm.panel=Panel.Delete }
                             }
@@ -435,6 +437,15 @@ fun Panels(vm: Workspace, files: Files) {
                                     TextButton(onClick={ jump(pdf.pages.lastIndex) }) { Text("Last page") }
                                 }
                                 Done("Go",page.toIntOrNull() in 1..pdf.pages.size) { jump(page.toInt()-1) }
+                            }
+                            Panel.License -> {
+                                val assets = androidx.compose.ui.platform.LocalContext.current.assets
+                                val terms = remember(assets) {
+                                    assets.open("LICENSE").bufferedReader().use { it.readText() }
+                                }
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    Text(terms, Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
+                                }
                             }
                             Panel.Help -> Text("""Keyboard shortcuts
 P pen · E eraser · V select · S lasso · H hand · G graph paper · T text · R rectangle · O ellipse · A arrow. Ctrl+Z undoes and Ctrl+Shift+Z redoes. Ctrl+A selects all, Ctrl+D duplicates, and Delete removes a selection. Shift+1 fits the board.

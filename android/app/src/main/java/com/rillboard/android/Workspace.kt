@@ -57,7 +57,7 @@ private class Library(app: Application) {
 }
 
 data class TextRequest(val at: Point, val original: Mark? = null)
-enum class Panel { Replay, Advanced, PdfRange, Calculator, Versions, Restore, Clear, Grid, Library, Properties, Graph, Eraser, Selection, Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help }
+enum class Panel { Replay, Advanced, PdfRange, Calculator, Versions, Restore, Clear, Grid, Library, Properties, Graph, Eraser, Selection, Insert, Zoom, Menu, Boards, Details, Style, Shapes, Export, Templates, Page, Delete, Text, Help, License }
 
 class Workspace(app: Application) : AndroidViewModel(app) {
     private val library = Library(app)

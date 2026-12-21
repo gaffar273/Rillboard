@@ -37,7 +37,8 @@ dependencies {
 // Package the same offline calculator and MIT notice as the desktop build.
 val bundleCalculator by tasks.registering(Sync::class) {
     from("../../vendor/nerdamer")
-    from("../..") { include("geometry.js","shapes.js","india-boundary.js","THIRD-PARTY-NOTICES.txt") }
+    from("../..") { include("geometry.js","shapes.js","india-boundary.js","LICENSE") }
+    from("../../windows") { include("THIRD-PARTY-NOTICES.txt") }
     into(layout.buildDirectory.dir("generated/calculator"))
 }
 android.sourceSets["main"].assets.srcDir(bundleCalculator)

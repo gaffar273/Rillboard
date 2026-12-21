@@ -8,7 +8,7 @@ PublisherSupportUrl: https://github.com/gaffar273/Rillboard/issues
 PackageName: Rillboard
 PackageUrl: https://agslabs.tech/product/rillboard
 License: MIT
-LicenseUrl: https://github.com/gaffar273/Rillboard/blob/main/LICENSE
+LicenseUrl: https://github.com/gaffar273/Rillboard/blob/v2.3.1/LICENSE
 ShortDescription: Offline whiteboard with pen input, graphing and optional live teaching.
 Description: |-
   Rillboard is an offline whiteboard for teaching and working through ideas. Write with a pen or mouse,

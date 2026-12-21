@@ -1,5 +1,7 @@
 # Rillboard
 
+**[Educational use license](LICENSE)** — You may view the source and use unmodified Rillboard for free in noncommercial education. Modification, resale and commercial use require prior written permission.
+
 Rillboard is an offline whiteboard for Windows, Linux and Android. Write with a pen, sketch diagrams, annotate PDFs, and organize editable boards. All three platforms include graphing, and Windows supports optional live teaching.
 
 [Download Rillboard for Android](https://github.com/gaffar273/Rillboard/releases/download/android-1.2.0/Rillboard.apk) or read the [Android user and build guide](android/README.md).
@@ -109,4 +111,6 @@ This program will not transfer any information to other networked systems unless
 
 ## License
 
-Rillboard is released under the [MIT License](LICENSE). The Windows package includes the third-party notices.
+Rillboard is source available under the [Rillboard Educational Use License](LICENSE). You may study the code and use the unmodified app for noncommercial teaching and learning. [Request written permission](https://github.com/gaffar273/Rillboard/issues) before modifying, redistributing, selling or using it commercially, including for paid courses.
+
+Earlier MIT releases retain their original terms. [Third-party components](windows/THIRD-PARTY-NOTICES.txt) retain their own licenses.

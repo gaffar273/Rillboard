@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+PackageIdentifier: AGSLabs.Rillboard
+PackageVersion: 2.4.0
+MinimumOSVersion: 10.0.0.0
+InstallerType: inno
+Scope: user
+UpgradeBehavior: install
+ProductCode: '{6F2B7C1E-4E8A-4C55-9B3D-2A7F1E9C5D40}_is1'
+AppsAndFeaturesEntries:
+- DisplayName: Rillboard
+  Publisher: AGS Labs
+  DisplayVersion: 2.4.0
+  ProductCode: '{6F2B7C1E-4E8A-4C55-9B3D-2A7F1E9C5D40}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://agslabs.tech/downloads/rillboard/2.4.0/Rillboard-Setup.exe
+  InstallerSha256: AFD3E257FDDE0C617F529D54BC47D89BE81959C0A3D29FE0A914334145DC07FE
+ManifestType: installer
+ManifestVersion: 1.28.0

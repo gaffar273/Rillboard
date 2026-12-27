@@ -483,3 +483,23 @@ body.dark #workspace:has(#welcome:not([hidden])) #canvas {
 }
 
 .symbolic-tip {margin:0; color:var(--muted); font:12px/1.5 var(--ui-font)}
+
+/* Midnight grid: faint lines that follow the board and fade out toward the window edges. */
+#board-grid {
+  --fine:#ffffff08; --strong:#ffffff0d;
+  position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(closest-side,transparent 15%,var(--page) 95%),
+    repeating-linear-gradient(90deg,var(--strong) var(--x) calc(var(--x) + var(--hair)),transparent 0 calc(var(--x) + var(--step)*10)),
+    repeating-linear-gradient(var(--strong) var(--y) calc(var(--y) + var(--hair)),transparent 0 calc(var(--y) + var(--step)*10)),
+    repeating-linear-gradient(90deg,var(--fine) var(--x) calc(var(--x) + var(--hair)),transparent 0 calc(var(--x) + var(--step))),
+    repeating-linear-gradient(var(--fine) var(--y) calc(var(--y) + var(--hair)),transparent 0 calc(var(--y) + var(--step)));
+}
+/* The dark theme sets its own --page on body, so restate the color here. */
+#workspace:has(#board-grid:not([hidden])) {--page:#0f0f0f}
+#board-grid:not([hidden]) ~ #canvas {background-image:none!important}
+#background-options [data-color="#0f0f0f"] {
+  border-color:#ffffff30;
+  background-image:linear-gradient(#ffffff30 1px,transparent 1px),linear-gradient(90deg,#ffffff30 1px,transparent 1px)!important;
+  background-size:6px 6px!important;
+}

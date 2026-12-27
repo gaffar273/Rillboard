@@ -9,6 +9,8 @@
   hydrate();
   const canvas = $('#canvas'), scene = $('#scene'), selection = $('#selection'), editor = $('#text-editor');
   const STORAGE = 'local-excalidraw-v1';
+  // Saved as an ordinary page color, so files need no extra field for the grid.
+  const MIDNIGHT = '#0f0f0f', boardGrid = $('#board-grid');
   let inkWidthChosen=false;
   const defaults = { penStyle:'pen', stroke:'#1e1e1e',fill:'transparent',fillStyle:'hachure',strokeWidth:1.5,dash:'solid',rough:1,opacity:100,fontSize:24 };
   const textDefaults={fontFace:'hand',bold:false,italic:false,underline:false};
@@ -73,6 +75,7 @@
   function updateTheme() {
     document.body.classList.toggle('dark',theme==='dark');
     document.documentElement.style.setProperty('--page',background);
+    boardGrid.hidden=background!==MIDNIGHT;
     $$('[data-theme]').forEach(el=>el.classList.toggle('active',el.dataset.theme===theme));
   }
   function paintDraft(shape) {
@@ -87,7 +90,20 @@
     if(!penSpot)return;
     penMarker.style.left=(penSpot.x*view.zoom+view.x)+'px';penMarker.style.top=(penSpot.y*view.zoom+view.y)+'px';
   }
+  function placeGrid() {
+    if(background!==MIDNIGHT)return;
+    // Double or halve the spacing while zooming so lines stay 6 to 12 pixels apart.
+    let step=7.5*view.zoom;
+    while(step<6)step*=2;
+    while(step>=12)step/=2;
+    const major=step*10,offset=v=>((v%major)+major)%major+'px';
+    boardGrid.style.setProperty('--step',step+'px');
+    boardGrid.style.setProperty('--x',offset(view.x));
+    boardGrid.style.setProperty('--y',offset(view.y));
+    boardGrid.style.setProperty('--hair',1/(window.devicePixelRatio||1)+'px');
+  }
   function transformLayers() {
+    placeGrid();
     scene.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.zoom})`);
     selection.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.zoom})`);
     placePenMarker();
@@ -354,7 +370,7 @@
   }
   setupColors('#stroke-colors',[['#1e1e1e','Black'],['#e03131','Red'],['#2f9e44','Green'],['#1971c2','Blue'],['#f08c00','Orange']],'stroke');
   setupColors('#fill-colors',[['transparent','Transparent'],['#ffc9c9','Light red'],['#b2f2bb','Light green'],['#a5d8ff','Light blue'],['#ffec99','Light yellow']],'fill');
-  [['#ffffff','White'],['#f8f9fa','Gray'],['#f5faff','Blue'],['#fffce8','Yellow'],['#f9f5ff','Purple']].forEach(([color,name])=>$('#background-options').appendChild(swatch(color,name,()=>{const before=snapshot();background=color;commit(before);} )));
+  [['#ffffff','White'],['#f8f9fa','Gray'],['#f5faff','Blue'],['#fffce8','Yellow'],['#f9f5ff','Purple'],[MIDNIGHT,'Midnight grid']].forEach(([color,name])=>$('#background-options').appendChild(swatch(color,name,()=>{const before=snapshot();background=color;if(color===MIDNIGHT)theme='dark';commit(before);} )));
   const shortcuts = {g:'graphpaper',s:'lasso',v:'select','1':'select',h:'hand',r:'rectangle','2':'rectangle',d:'diamond','3':'diamond',o:'ellipse','4':'ellipse',a:'arrow','5':'arrow',l:'line','6':'line',p:'pencil','7':'pencil',t:'text','8':'text','9':'image',e:'eraser','0':'eraser'};
   function setTool(value,explicit=false) {
     if(editing) finishText();
@@ -1061,7 +1077,7 @@
     $$('dialog[open]').forEach(d=>d.close());closeMenus();
     actions[data.command]?.();
   });
-  document.addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action){if(action.closest("#main-menu"))closeMenus();actions[action.dataset.action]?.();return;}const toolButton=e.target.closest('button[data-tool]');if(toolButton){if(toolButton.closest('#shapes-dialog'))$('#shapes-dialog').close();setTool(toolButton.dataset.tool,true);return;}const style=e.target.closest('[data-width],[data-dash],[data-fill],[data-rough],[data-font]');if(style){if(style.dataset.width)setStyle('strokeWidth',+style.dataset.width);if(style.dataset.dash)setStyle('dash',style.dataset.dash);if(style.dataset.fill)setStyle('fillStyle',style.dataset.fill);if(style.dataset.rough)setStyle('rough',+style.dataset.rough);if(style.dataset.font)setStyle('fontSize',+style.dataset.font);return;}const themeButton=e.target.closest('[data-theme]');if(themeButton){const next=themeButton.dataset.theme;if(next!==theme){const before=snapshot();const old=theme;theme=next;if((old==='light'&&background==='#ffffff')||(old==='dark'&&background==='#121212'))background=next==='dark'?'#121212':'#ffffff';commit(before);}return;}if(!e.target.closest('#main-menu,#menu-button'))closeMenus();});
+  document.addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action){if(action.closest("#main-menu"))closeMenus();actions[action.dataset.action]?.();return;}const toolButton=e.target.closest('button[data-tool]');if(toolButton){if(toolButton.closest('#shapes-dialog'))$('#shapes-dialog').close();setTool(toolButton.dataset.tool,true);return;}const style=e.target.closest('[data-width],[data-dash],[data-fill],[data-rough],[data-font]');if(style){if(style.dataset.width)setStyle('strokeWidth',+style.dataset.width);if(style.dataset.dash)setStyle('dash',style.dataset.dash);if(style.dataset.fill)setStyle('fillStyle',style.dataset.fill);if(style.dataset.rough)setStyle('rough',+style.dataset.rough);if(style.dataset.font)setStyle('fontSize',+style.dataset.font);return;}const themeButton=e.target.closest('[data-theme]');if(themeButton){const next=themeButton.dataset.theme;if(next!==theme){const before=snapshot();const old=theme;theme=next;if((old==='light'&&background==='#ffffff')||(old==='dark'&&['#121212',MIDNIGHT].includes(background)))background=next==='dark'?'#121212':'#ffffff';commit(before);}return;}if(!e.target.closest('#main-menu,#menu-button'))closeMenus();});
   $('#menu-button').onclick=()=>{const open=$('#main-menu').hidden;$('#main-menu').hidden=!open;$('#menu-button').setAttribute('aria-expanded',String(open));};
   $('#library-button').onclick=()=>{const open=$('#library-panel').hidden;$('#library-panel').hidden=!open;$('#library-button').setAttribute('aria-expanded',String(open));closeMenus();};
   $('#export-button').onclick=openExport;$('#undo-button').onclick=()=>undo();$('#redo-button').onclick=()=>undo(true);$('#zoom-in').onclick=()=>zoomTo(view.zoom*1.2);$('#zoom-out').onclick=()=>zoomTo(view.zoom/1.2);$('#zoom-reset').onclick=()=>zoomTo(1);$('#fit-button').onclick=fit;

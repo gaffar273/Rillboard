@@ -1,6 +1,6 @@
 """Build a Debian desktop package from the portable release, without root."""
 import io
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tarfile
 import json
 
@@ -11,8 +11,16 @@ dist = root / "dist"
 
 def archive(entries):
     output = io.BytesIO()
+    folders = set()
     with tarfile.open(fileobj=output, mode="w:gz") as bundle:
         for name, content, mode in entries:
+            # dpkg does not create missing parents, so list each folder first.
+            for parent in reversed(PurePosixPath(name).parents[:-1]):
+                if parent not in folders:
+                    folders.add(parent)
+                    folder = tarfile.TarInfo(f"./{parent}/")
+                    folder.type, folder.mode = tarfile.DIRTYPE, 0o755
+                    bundle.addfile(folder)
             info = tarfile.TarInfo("./" + name)
             info.size, info.mode = len(content), mode
             bundle.addfile(info, io.BytesIO(content))

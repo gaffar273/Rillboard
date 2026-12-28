@@ -36,16 +36,21 @@
     const scale = path => path.map(([x,y]) => ({x: bounds.x+x*bounds.w, y: bounds.y+y*bounds.h}));
     return [scale([...shape.outline, shape.outline[0]]), ...shape.edges.map(scale), ...shape.hidden.map(scale)];
   }
-  function lassoContains(e,poly) {
-    if(poly.length<3)return false;
+  // The drawn edges of an element before it is turned.
+  function outlinePaths(e) {
     const b=localBounds(e),c={x:b.x+b.w/2,y:b.y+b.h/2};let pts;
+    if(shapes[e.type]?.outline)return shapePaths(shapes[e.type],b);
     if(e.type==='pencil')pts=e.points.map(p=>({x:e.x+p[0],y:e.y+p[1]}));
     else if(e.type==='line'||e.type==='arrow')pts=[{x:e.x,y:e.y},{x:e.x+e.w,y:e.y+e.h}];
     else if(e.type==='diamond')pts=[{x:c.x,y:b.y},{x:b.x+b.w,y:c.y},{x:c.x,y:b.y+b.h},{x:b.x,y:c.y},{x:c.x,y:b.y}];
     else if(e.type==='ellipse')pts=Array.from({length:65},(_,i)=>({x:c.x+b.w/2*Math.cos(i*Math.PI/32),y:c.y+b.h/2*Math.sin(i*Math.PI/32)}));
     else pts=[{x:b.x,y:b.y},{x:b.x+b.w,y:b.y},{x:b.x+b.w,y:b.y+b.h},{x:b.x,y:b.y+b.h},{x:b.x,y:b.y}];
-    const paths = shapes[e.type]?.outline ? shapePaths(shapes[e.type],b) : [pts];
-    return paths.some(path => lassoCrossesPath(path.map(p=>turn(p,c,e.angle||0)), poly, e.type==='graphpaper'));
+    return [pts];
+  }
+  function lassoContains(e,poly) {
+    if(poly.length<3)return false;
+    const b=localBounds(e),c={x:b.x+b.w/2,y:b.y+b.h/2};
+    return outlinePaths(e).some(path => lassoCrossesPath(path.map(p=>turn(p,c,e.angle||0)), poly, e.type==='graphpaper'));
   }
   function lassoCrossesPath(pts,poly,requireAll) {
     const contains=p=>inside(p,poly)||poly.some((a,i)=>segmentDistance(p,a,poly[(i+1)%poly.length])<.001);
@@ -89,10 +94,29 @@
     if (e.type === 'diamond') return Math.abs((p.x - b.x - b.w / 2) / (b.w / 2 + t)) + Math.abs((p.y - b.y - b.h / 2) / (b.h / 2 + t)) <= 1;
     return true;
   }
+  // For a point that hits e: true when e only surrounds it, as an unfilled shape
+  // or a sheet of graph paper does, and no drawn edge is within reach.
+  function surrounds(e, p, tolerance = 7) {
+    if (e.type === 'graphpaper') return true;
+    if (e.fill && e.fill !== 'transparent' || !shapes[e.type]?.outline && !['rectangle','diamond','ellipse'].includes(e.type)) return false;
+    const b = localBounds(e), t = tolerance + e.strokeWidth / 2;
+    if (e.angle) p = turn(p, {x:b.x+b.w/2,y:b.y+b.h/2}, -e.angle);
+    return outlinePaths(e).every(path => path.every((point,i) => !i || segmentDistance(p,path[i-1],point) > t));
+  }
   function resize(element, from, to) {
-    const e = { ...element }, sx = to.w / (from.w || 1), sy = to.h / (from.h || 1);
-    e.x = to.x + (element.x - from.x) * sx;
-    e.y = to.y + (element.y - from.y) * sy;
+    const e = { ...element };
+    let sx = to.w / (from.w > 1e-6 ? from.w : 1), sy = to.h / (from.h > 1e-6 ? from.h : 1);
+    if (element.angle) {
+      // Width and height run along the turned element, not along the screen.
+      const b = localBounds(element), cx = b.x+b.w/2, cy = b.y+b.h/2, cos = Math.cos(element.angle), sin = Math.sin(element.angle);
+      const x = to.x + (cx - from.x) * sx, y = to.y + (cy - from.y) * sy;
+      [sx, sy] = [Math.hypot(sx*cos,sy*sin), Math.hypot(sx*sin,sy*cos)];
+      e.x = x + (element.x - cx) * sx;
+      e.y = y + (element.y - cy) * sy;
+    } else {
+      e.x = to.x + (element.x - from.x) * sx;
+      e.y = to.y + (element.y - from.y) * sy;
+    }
     e.w = element.w * sx; e.h = element.h * sy;
     if (element.points) e.points = element.points.map(p => [p[0] * sx, p[1] * sy, ...p.slice(2)]);
     if (element.type === 'text') { e.fontSize = Math.max(8, Math.round(element.fontSize * Math.min(Math.abs(sx), Math.abs(sy)))); e.w = Math.max(1, e.w); e.h = Math.max(1, e.h); }
@@ -582,6 +606,9 @@
     }
     return result;
   }
+  // Outlines are costly to build and depend only on the points and the nib, so
+  // moving, recoloring or undoing around a stroke reuses the last one.
+  const inkOutlines = new WeakMap();
   // Build one continuous silhouette so pressure changes cannot leave seams.
   function handwritingSvg(e, stroke) {
     const pencil = e.penStyle === 'pencil';
@@ -594,6 +621,10 @@
       const radius = size * (.5 + thinning * ((first[2] ?? .5) - .5));
       return `<circle cx="${e.x+first[0]}" cy="${e.y+first[1]}" r="${radius}" ${attributes}/>`;
     }
+    const draw = path => `<path transform="translate(${e.x} ${e.y})" d="${path}Z" ${attributes}/>`;
+    // A stroke being drawn grows in place, so its length is part of the key.
+    const key = [size, pencil, !!e.smoothInk, e.points.length].join(), known = inkOutlines.get(e.points);
+    if (known?.key === key) return draw(known.path);
     let samples;
     if (e.smoothInk) samples = smoothCenterline(e.points, size);
     else {
@@ -620,7 +651,8 @@
       const point = outline[i];
       path += `Q${coord(point[0])} ${coord(point[1])} ${midpoint(point, outline[(i+1)%outline.length])}`;
     }
-    return `<path transform="translate(${e.x} ${e.y})" d="${path}Z" ${attributes}/>`;
+    inkOutlines.set(e.points, {key, path});
+    return draw(path);
   }
   function elementSvg(e,deferImage=false) {
     const b = localBounds(e), stroke = escape(e.stroke), isFill = e.fill && e.fill !== 'transparent';
@@ -692,5 +724,5 @@
     const w = Math.max(64,b.w+pad*2), h = Math.max(64,b.h+pad*2);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="${b.x-pad} ${b.y-pad} ${w} ${h}"><title>Drawing</title>${includeBackground?`<rect x="${b.x-pad}" y="${b.y-pad}" width="${w}" height="${h}" fill="${escape(background)}"/>`:''}${elements.map(e=>elementSvg(visibleElement(e, background))).join('')}</svg>`;
   }
-  return { eraseStroke, textFont, shapes, pressureRadius, equation, graph, calculus, graphColors, TYPES, num, id, escape, clamp, bounds, localBounds, rotate, lassoContains, union, segmentDistance, hit, resize, sanitizeElement, parseScene, visibleElement, elementSvg, svgDocument };
+  return { eraseStroke, textFont, shapes, pressureRadius, equation, graph, calculus, graphColors, TYPES, num, id, escape, clamp, bounds, localBounds, rotate, lassoContains, union, segmentDistance, hit, surrounds, resize, sanitizeElement, parseScene, visibleElement, elementSvg, svgDocument };
 });

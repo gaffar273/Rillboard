@@ -38,6 +38,39 @@ test('resizing multiple items preserves their relative positions and freehand po
   assert.deepEqual(b.points,[[0,0],[50,50]],'original undo state remains unchanged');
 });
 
+test('resizing a turned shape stretches it along the direction that was dragged', () => {
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' is not '+b);
+  const upright=shape({x:400,y:300,w:200,h:20,angle:Math.PI/2}), box=B.bounds(upright);
+  const tall=B.resize(upright,box,{...box,h:box.h*2});
+  near(tall.w,400);near(tall.h,20);
+  const after=B.bounds(tall);
+  near(after.x,box.x);near(after.y,box.y);near(after.w,box.w);near(after.h,box.h*2);
+  const tilted=shape({angle:.7}), from=B.bounds(tilted), twice=B.resize(tilted,from,{...from,w:from.w*2,h:from.h*2});
+  near(twice.w,200);near(twice.h,160);
+  const line=shape({type:'line',w:200,h:0,angle:Math.PI/2}), thin=B.bounds(line);
+  near(B.resize(line,thin,{x:thin.x,y:thin.y,w:8,h:400}).w,400);
+});
+
+test('an unfilled shape surrounds its middle but not its border', () => {
+  for (const type of ['rectangle','ellipse','diamond','triangle']) {
+    const e=shape({type,x:0,y:0,w:200,h:200});
+    assert.equal(B.surrounds(e,{x:100,y:110}),true,type);
+    assert.equal(B.surrounds({...e,fill:'#ffc9c9'},{x:100,y:110}),false,type+' filled');
+  }
+  assert.equal(B.surrounds(shape({x:0,y:0,w:200,h:200}),{x:100,y:3}),false);
+  assert.equal(B.surrounds(shape({x:0,y:0,w:200,h:20,angle:Math.PI/2}),{x:94,y:50}),false);
+});
+
+test('reused ink outlines follow moves, restyling and new points', () => {
+  const pen=extra=>shape({type:'pencil',smoothInk:true,strokeWidth:3,points:[[0,0,.4],[20,9,.6],[45,3,.5]],...extra});
+  const fresh=e=>B.elementSvg(structuredClone(e));
+  const e=pen();B.elementSvg(e);
+  for (const change of [{x:300,y:80},{stroke:'#e03131'},{strokeWidth:8},{penStyle:'pencil'},{smoothInk:false}])
+    assert.equal(B.elementSvg({...e,...change}),fresh({...e,...change}),JSON.stringify(change));
+  e.points.push([70,30,.7]);
+  assert.equal(B.elementSvg(e),fresh(e),'a stroke that is still growing');
+});
+
 test('editable files round-trip all supported shapes without losing strokes or text', () => {
   const elements=[shape(),shape({type:'text',text:'Hello <world>\nLine 2',fontSize:36}),shape({type:'pencil',points:[[0,0],[20,5],[100,30]]}),shape({type:'arrow',w:-20,h:60})];
   const roundTrip=B.parseScene(JSON.parse(JSON.stringify({elements,background:'#fffce8'})));

@@ -13,7 +13,7 @@ function workspace(initial, { captureFails = false } = {}) {
   class Surface {
     constructor(tagName = 'div') {
       this.listeners = new Map(); this.dataset = {}; this.style = { setProperty() {} };
-      this.classList = { add() {}, remove() {}, toggle() {} };
+      this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
       this.innerHTML = ''; this.value = ''; this.tagName = tagName.toUpperCase(); this.children = [];
       this.clientWidth = 1200; this.clientHeight = 800; this.captures = new Set();
     }
@@ -91,7 +91,7 @@ function workspace(initial, { captureFails = false } = {}) {
     return JSON.parse(storage.get('local-excalidraw-v1') || '{"elements":[]}');
   }
   return {
-    canvas, win, pointer, saved, marker: get('#pen-marker'),
+    canvas, win, doc, get, pointer, saved, marker: get('#pen-marker'),
     svg: () => get('#scene').innerHTML,
     key: (key, props = {}) => doc.emit('keydown', { key, ...props }),
     stroke(props = {}) {
@@ -331,6 +331,94 @@ test('mouse selection, explicit pen shapes and the hand tool retain their behavi
   w.pointer('pointerup', { clientX: clientX + 20, clientY: clientY + 20 });
   assert.equal(w.saved().elements.length, 1);
   assert.equal(w.saved().elements[0].x, shape.x + 20);
+});
+
+const ids = w => w.saved().elements.map(e => e.id);
+const mouse = {pointerType:'mouse'};
+// Board coordinates; the test canvas sits 10px right and 20px down.
+const drag = (w, points, props = {}) => points.forEach(([x,y],i) => w.pointer(
+  i ? 'pointermove' : 'pointerdown', {...mouse, clientX:x+10, clientY:y+20, ...props}));
+const drop = (w, [x,y]) => w.pointer('pointerup', {...mouse, clientX:x+10, clientY:y+20});
+
+test('erasing inside a frame or on graph paper keeps the frame and the paper', () => {
+  for (const around of [{type:'rectangle'}, {type:'ellipse'}, {type:'graphpaper'}]) {
+    const w = workspace({elements:[
+      {id:'around', x:100, y:100, w:400, h:400, ...around},
+      {id:'ink', type:'line', x:250, y:300, w:100, h:0}
+    ]});
+    w.key('e');
+    drag(w, [[300,300],[300,330],[300,360]]); drop(w, [300,360]);
+    assert.deepEqual(ids(w), ['around'], around.type);
+    drag(w, [[300,330]]); drop(w, [300,330]);
+    assert.deepEqual(ids(w), [], 'a tap still erases the '+around.type);
+    w.key('z', {ctrlKey:true}); w.key('z', {ctrlKey:true});
+    assert.deepEqual(ids(w), ['around','ink']);
+  }
+});
+
+test('a frame drawn around a note does not block picking the note', () => {
+  const w = workspace({elements:[
+    {id:'note', type:'text', text:'note', x:250, y:250, w:80, h:34},
+    {id:'frame', type:'rectangle', x:100, y:100, w:400, h:400}
+  ]});
+  drag(w, [[270,260]]); drop(w, [270,260]);
+  w.key('Delete');
+  assert.deepEqual(ids(w), ['frame']);
+  drag(w, [[400,400]]); drop(w, [400,400]);
+  w.key('Delete');
+  assert.deepEqual(ids(w), [], 'its empty middle still picks the frame');
+});
+
+test('a quick eraser swipe does not jump over strokes between pointer events', () => {
+  const w = workspace({elements:[0,1,2,3,4].map(i => ({id:'l'+i, type:'line', x:200+i*40, y:200, w:0, h:100}))});
+  w.key('e');
+  drag(w, [[180,250],[400,250]]); drop(w, [400,250]);
+  assert.deepEqual(ids(w), []);
+});
+
+test('shortcuts during a resize wait, so no other element is overwritten', () => {
+  const w = workspace({elements:['a','b','c'].map((id,i) => ({id, type:'rectangle', x:100+i*100, y:100, w:50, h:50}))});
+  drag(w, [[202,102]]); drop(w, [202,102]);
+  drag(w, [[255,155],[270,170]], {target:{dataset:{handle:'se'}}});
+  w.key('Delete');
+  w.pointer('pointermove', {...mouse, clientX:300, clientY:210}); drop(w, [290,190]);
+  assert.deepEqual(ids(w), ['a','b','c']);
+  assert.ok(w.saved().elements[1].w > 50);
+});
+
+test('Escape keeps typed text, and editing text keeps its layer', () => {
+  const w = workspace({elements:[
+    {id:'t', type:'text', text:'old', x:200, y:200, w:40, h:34},
+    {id:'top', type:'rectangle', x:500, y:200, w:50, h:50}
+  ]});
+  const editor = w.get('#text-editor');
+  w.canvas.emit('dblclick', {clientX:220, clientY:230});
+  editor.value = 'changed'; editor.emit('keydown', {key:'Escape'});
+  assert.deepEqual(w.saved().elements.map(e => [e.id,e.text]), [['t','changed'],['top','']]);
+  w.key('z', {ctrlKey:true});
+  assert.equal(w.saved().elements[0].text, 'old');
+});
+
+test('a run of arrow keys is undone as one move', () => {
+  const w = workspace({elements:[{id:'a', type:'rectangle', x:100, y:100, w:50, h:50}]});
+  drag(w, [[102,102]]); drop(w, [102,102]);
+  for (let i=0; i<5; i++) w.key('ArrowRight');
+  w.key('ArrowDown', {shiftKey:true});
+  assert.deepEqual([w.saved().elements[0].x, w.saved().elements[0].y], [105,110]);
+  w.key('z', {ctrlKey:true});
+  assert.deepEqual([w.saved().elements[0].x, w.saved().elements[0].y], [100,100]);
+  w.key('z', {ctrlKey:true, shiftKey:true});
+  assert.deepEqual([w.saved().elements[0].x, w.saved().elements[0].y], [105,110]);
+});
+
+test('shortcuts work after using a slider, while text fields still receive typing', () => {
+  const w = workspace();
+  w.stroke();
+  const field = (tagName, type) => { w.doc.activeElement = {tagName, type, closest: () => null}; };
+  field('INPUT', 'text'); w.key('z', {ctrlKey:true});
+  assert.equal(w.saved().elements.length, 1);
+  field('INPUT', 'range'); w.key('ArrowLeft', {code:'ArrowLeft'}); w.key('z', {ctrlKey:true});
+  assert.equal(w.saved().elements.length, 0);
 });
 
 test('lasso uses the final pointer position even before a queued frame runs',()=>{

@@ -19,7 +19,7 @@
   let view = {x:0,y:0,zoom:1}, past = [], future = [], gesture = null, editing = null, space = false, saveTimer, toastTimer;
   let storageAvailable = true, documentName = 'Untitled', workspace = null, workspaceError = '';
   const imageAssets=window.DrawingStorage.images;
-  function packedElements(persist=false){return imageAssets ? imageAssets.compact(elements,persist) : elements;}
+  function packedElements(){return imageAssets ? imageAssets.compact(elements,true) : elements;}
   function unpackScene(data){
     return imageAssets && Array.isArray(data?.elements) ? {...data,elements:imageAssets.expand(data.elements)} : data;
   }
@@ -33,7 +33,7 @@
       if (typeof data.name === 'string') documentName = data.name;
     }
   } catch { storageAvailable = false; }
-  const workspaceScene = () => ({elements:packedElements(true),background,view,name:documentName});
+  const workspaceScene = () => ({elements:packedElements(),background,view,name:documentName});
   if (window.WorkspaceStore) {
     try {
       workspace = new window.WorkspaceStore(window.DrawingStorage);
@@ -43,10 +43,21 @@
       if(data.view)view={x:B.num(data.view.x),y:B.num(data.view.y),zoom:B.clamp(B.num(data.view.zoom,1),.1,5)};
     } catch { workspace=null;workspaceError='Boards could not be loaded. Your canvas still works; save a drawing file to keep your work.'; }
   }
-  const snapshot = () => JSON.stringify({elements:packedElements(),background});
+  // Undo keeps a light copy of each element. Finished point lists and pictures are
+  // replaced rather than edited, so every entry can share them.
+  const snapshot = () => ({elements:elements.map(el=>({...el})),background,theme});
+  const samePoints = (a,b) => a?.length===b?.length && a.every((p,i)=>p.length===b[i].length && p.every((v,j)=>v===b[i][j]));
+  function sameElement(a,b) {
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(key=>a[key]===b[key] || key==='points' && samePoints(a.points,b.points));
+  }
+  function changedSince(before) {
+    return before.background!==background || before.theme!==theme || before.elements.length!==elements.length
+      || before.elements.some((el,i)=>!sameElement(el,elements[i]));
+  }
   function commit(before, changedShape = null) {
     const entry=changedShape?{addedId:changedShape.id}:before;
-    if(changedShape || before !== snapshot()) { past.push(entry); future = []; }
+    if(changedShape || changedSince(before)) { past.push(entry); future = []; }
     render(changedShape); scheduleSave();
   }
   function scheduleSave() {
@@ -59,7 +70,12 @@
     try {
       const saved=workspaceScene();
       if(workspace)workspace.save(saved);
-      window.DrawingStorage.setItem(STORAGE,JSON.stringify({...saved,theme}));
+      try { window.DrawingStorage.setItem(STORAGE,JSON.stringify({...saved,theme})); }
+      catch(error) {
+        // The board itself is saved. With no room for a second copy, keep only the theme.
+        if(!workspace)throw error;
+        window.DrawingStorage.setItem(STORAGE,JSON.stringify({elements:[],background,theme}));
+      }
       storageAvailable = true;
       $('#save-state').hidden = true;
       $('#board-title').textContent=documentName;
@@ -340,7 +356,7 @@
   }
   function setStyle(key,value) {
     if(key==='strokeWidth')inkWidthChosen=true;
-    if(editing){editing.shape[key]=value;positionEditor();updateProperties();return;}
+    if(editing){defaults[key]=editing.shape[key]=value;positionEditor();updateProperties();return;}
     const before = snapshot();
     if(tool==='graphpaper'&&key in gridDefaults)gridDefaults[key]=value;
     else defaults[key]=value;
@@ -388,7 +404,17 @@
   }
   function screenPoint(e){const rect=canvas.getBoundingClientRect();return{x:e.clientX-rect.left,y:e.clientY-rect.top};}
   function worldPoint(e){const p=screenPoint(e);return{x:(p.x-view.x)/view.zoom,y:(p.y-view.y)/view.zoom};}
-  function hitAt(p,type){return elements.findLast(e=>(!type||e.type===type)&&B.hit(e,p,7/view.zoom));}
+  // What a frame or graph paper surrounds is picked before the frame itself.
+  function hitAt(p,type,among=elements){
+    const reach=7/view.zoom;let around;
+    for(let i=among.length-1;i>=0;i--){
+      const el=among[i];
+      if(type&&el.type!==type||!B.hit(el,p,reach))continue;
+      if(!B.surrounds(el,p,reach))return el;
+      around ||= el;
+    }
+    return around;
+  }
   function make(type,x,y,w=0,h=0,props={}){return {id:B.id(),type,x,y,w,h,...defaults,...props};}
   function startGesture(e,details) {
     gesture={...details,pointerId:e.pointerId,pointerType:e.pointerType};
@@ -420,23 +446,43 @@
   $('#eraser-mode').onchange=eraserSettings;$('#eraser-size').onchange=eraserSettings;
   function eraseAt(p,g){
     if(g.previous&&p.x===g.previous.x&&p.y===g.previous.y)return;
-    const changes=[];
+    const changes=[],from=g.previous||p;
+    const boxOf=el=>{
+      let box=g.boxes.get(el);
+      if(!box){box=B.bounds(el);g.boxes.set(el,box);}
+      return box;
+    };
     if(g.brush){
-      const result=[],from=g.previous||p;
+      const result=[];
       for(const el of elements){
         if(el.type!=='pencil'&&el.type!=='line'){result.push(el);continue;}
-        let box=g.boxes.get(el);
-        if(!box){box=B.bounds(el);g.boxes.set(el,box);}
-        const parts=B.eraseStroke(el,from,p,g.radius,box);
+        const parts=B.eraseStroke(el,from,p,g.radius,boxOf(el));
         if(parts.length!==1||parts[0]!==el)changes.push({el,parts});
         for(const part of parts)result.push(part);
       }
       g.previous=p;if(!changes.length)return;
       elements=result;
     }else{
-      g.previous=p;const hit=hitAt(p);if(!hit||hit.documentPage)return;
-      elements=elements.filter(el=>el!==hit);
-      changes.push({el:hit,parts:[]});
+      const first=!g.previous,reach=7/view.zoom;
+      g.previous=p;
+      if(Math.hypot(p.x-g.start.x,p.y-g.start.y)*view.zoom>4)g.tapped=null;
+      const near=elements.filter(el=>{
+        const box=boxOf(el),t=reach+el.strokeWidth/2;
+        return Math.max(from.x,p.x)>=box.x-t&&Math.min(from.x,p.x)<=box.x+box.w+t&&Math.max(from.y,p.y)>=box.y-t&&Math.min(from.y,p.y)<=box.y+box.h+t;
+      });
+      // Check along the path, so a quick drag does not jump over thin strokes.
+      const steps=near.length?Math.max(1,Math.ceil(Math.hypot(p.x-from.x,p.y-from.y)/reach)):0;
+      for(let i=1;i<=steps;i++){
+        const at={x:from.x+(p.x-from.x)*i/steps,y:from.y+(p.y-from.y)*i/steps},hit=hitAt(at,null,near);
+        if(!hit||hit.documentPage)continue;
+        // Dragging inside a frame or over graph paper spares it. A tap erases it.
+        if(B.surrounds(hit,at,reach)){if(first)g.tapped=hit;continue;}
+        near.splice(near.indexOf(hit),1);
+        changes.push({el:hit,parts:[]});
+      }
+      if(!changes.length)return;
+      const gone=new Set(changes.map(change=>change.el));
+      elements=elements.filter(el=>!gone.has(el));
     }
     for(const {el,parts} of changes){
       const node=scene.querySelector('[data-element="'+el.id+'"]');
@@ -502,7 +548,7 @@
         startGesture(e,{kind:'areaErase',start:p,current:p,before});return;
       }
       const brush=mode==='brush';
-      startGesture(e,{kind:'erase',before,brush,previous:null,boxes:new WeakMap(),radius:Number($('#eraser-size input:checked').value)/(2*view.zoom)});
+      startGesture(e,{kind:'erase',before,brush,start:p,previous:null,boxes:new WeakMap(),radius:Number($('#eraser-size input:checked').value)/(2*view.zoom)});
       refreshControls();eraseAt(p,gesture);return;
     }
     const preset = B.shapes[tool];
@@ -599,9 +645,9 @@
       if(g.handle.includes('w'))left+=dx;else right+=dx;
       if(g.handle.includes('n'))top+=dy;else bottom+=dy;
       let nw=Math.max(8,right-left),nh=Math.max(8,bottom-top);
-      if(e.shiftKey || (g.originals.length===1 && (g.originals[0].type==='image'||B.shapes[g.originals[0].type]?.aspect))){const ratio=(b.w||1)/(b.h||1);if(nw/nh>ratio)nh=nw/ratio;else nw=nh*ratio;}
+      if(e.shiftKey || (g.originals.length===1 && (['image','text'].includes(g.originals[0].type)||B.shapes[g.originals[0].type]?.aspect))){const ratio=(b.w||1)/(b.h||1);if(nw/nh>ratio)nh=nw/ratio;else nw=nh*ratio;}
       if(g.handle.includes('w'))left=right-nw;if(g.handle.includes('n'))top=bottom-nh;
-      g.originals.forEach(original=>{const index=g.indices.get(original.id);elements[index]=B.resize(original,b,{x:left,y:top,w:nw,h:nh});});
+      g.originals.forEach(original=>{const el=B.resize(original,b,{x:left,y:top,w:nw,h:nh});if(el.type==='text')measureText(el);elements[g.indices.get(original.id)]=el;});
     }
     if(g.kind==='areaErase'){g.current=p;renderSelection();return;}
     if(g.kind==='erase'){eraseAt(p,g);return;}
@@ -656,7 +702,7 @@
       for(const {node,transform} of g.nodes)node.setAttribute('transform',transform);
       transformLayers();refreshControls();
     }else if(g.kind==='move'){const before=snapshot();for(const item of g.moving){item.el.x=item.x+g.dx;item.el.y=item.y+g.dy;}commit(before);}
-    else if(['resize','rotate','erase'].includes(g.kind))commit(g.before);
+    else if(['resize','rotate','erase'].includes(g.kind)){if(g.tapped)elements=elements.filter(el=>el!==g.tapped);commit(g.before);}
     else if(g.kind==='pan'){renderViewport();scheduleSave();}
     else if(g.kind==='marquee'||g.kind==='lasso'){refreshControls();}
     else{render();scheduleSave();}
@@ -669,7 +715,7 @@
     const g=gesture;gesture=null;canvas.dataset.dragging='false';
     if(g.prior)selected=g.prior;
     if(g.kind==='draw')elements=elements.filter(el=>el.id!==g.id);
-    if(g.before){const restored=unpackScene(JSON.parse(g.before));elements=restored.elements;background=restored.background;}
+    if(g.before)({elements,background,theme}=g.before);
     if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
     render();updateProperties();
   }
@@ -698,9 +744,9 @@
   canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoomTo(view.zoom*Math.exp(-e.deltaY*.002),screenPoint(e));else{const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;view.x-=e.deltaX*unit;view.y-=e.deltaY*unit;queueViewport();scheduleSave();}},{passive:false});
   function fit() {
     const b=B.union(elements);if(!b){view={x:0,y:0,zoom:1};renderViewport(true);return;}
-    const side=canvas.clientWidth>850?250:30,margin=80;
-    const zoom=B.clamp(Math.min((canvas.clientWidth-side-margin)/(b.w||1),(canvas.clientHeight-210)/(b.h||1)),.1,1.5);
-    view={zoom,x:side+(canvas.clientWidth-side)/2-(b.x+b.w/2)*zoom,y:canvas.clientHeight/2+12-(b.y+b.h/2)*zoom};renderViewport(true);scheduleSave();
+    const area=writingArea();
+    const zoom=B.clamp(Math.min((area.width-40)/(b.w||1),(area.height-40)/(b.h||1)),.1,1.5);
+    view={zoom,x:area.left+area.width/2-(b.x+b.w/2)*zoom,y:area.top+area.height/2-(b.y+b.h/2)*zoom};renderViewport(true);scheduleSave();
   }
   const textContext=document.createElement('canvas').getContext('2d');
   function measureText(shape) {
@@ -721,26 +767,39 @@
     const shape=existing?structuredClone(existing):make('text',p.x,p.y,0,0,{...textDefaults,text:''});
     editing={id:shape.id,shape,before:snapshot(),existing:!!existing};selected.clear();editor.value=shape.text;editor.hidden=false;render();updateProperties();editor.focus();
   }
-  function finishText(cancel=false) {
+  function finishText() {
     if(!editing)return;const edit=editing;editing=null;editor.hidden=true;
-    if(!cancel){
-      const text=editor.value;elements=elements.filter(x=>x.id!==edit.id);
-      if(text.trim()){edit.shape.text=text;measureText(edit.shape);elements.push(edit.shape);selected=new Set([edit.id]);}
-      if(!locked&&tool==='text') {setTool('select');if(text.trim())selected=new Set([edit.id]);}
-      commit(edit.before);updateProperties();
-    }else render();
+    const text=editor.value,index=elements.findIndex(x=>x.id===edit.id);
+    if(text.trim()){
+      edit.shape.text=text;measureText(edit.shape);
+      // Edited text keeps its place in the layers.
+      if(index<0)elements.push(edit.shape);else elements[index]=edit.shape;
+      selected=new Set([edit.id]);
+    }else if(index>=0)elements.splice(index,1);
+    if(!locked&&tool==='text') {setTool('select');if(text.trim())selected=new Set([edit.id]);}
+    commit(edit.before);updateProperties();
   }
-  editor.addEventListener('input',positionEditor);editor.addEventListener('blur',e=>{if(!$('#properties').contains(e.relatedTarget)&&e.relatedTarget!==$('#style-toggle'))finishText();});editor.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['b','i','u'].includes(e.key.toLowerCase())){e.preventDefault();const key={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];formatText(key,!editing.shape[key]);return;}if(e.key==='Escape'){e.stopPropagation();finishText(true);}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();finishText();}});
+  editor.addEventListener('input',positionEditor);editor.addEventListener('blur',e=>{if(!$('#properties').contains(e.relatedTarget)&&e.relatedTarget!==$('#style-toggle'))finishText();});editor.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['b','i','u'].includes(e.key.toLowerCase())){e.preventDefault();const key={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];formatText(key,!editing.shape[key]);return;}if(e.key==='Escape'){e.stopPropagation();finishText();canvas.focus({preventScroll:true});}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();finishText();}});
   function undo(redo=false) {
     if(editing)finishText();const source=redo?future:past,dest=redo?past:future;if(!source.length)return;
     dest.push(snapshot());
     const entry=source.pop();
     if(entry.addedId)elements=elements.filter(el=>el.id!==entry.addedId);
-    else{const state=unpackScene(JSON.parse(entry));elements=state.elements;background=state.background;}
+    else ({elements,background,theme}=entry);
     selected.clear();render();scheduleSave();
   }
   function deleteSelected(){const before=snapshot();elements=elements.filter(e=>!selected.has(e.id));selected.clear();commit(before);updateProperties();}
-  function duplicate(items=elements.filter(e=>selected.has(e.id)),offset=20){if(!items.length)return;const before=snapshot();const copies=items.map(e=>({...structuredClone(e),id:B.id(),x:e.x+offset,y:e.y+offset}));const graphCopies=new Map();for(const copy of copies){if(copy.graphId){if(!graphCopies.has(copy.graphId))graphCopies.set(copy.graphId,B.id());copy.graphId=graphCopies.get(copy.graphId);}}elements.push(...copies);selected=new Set(copies.map(e=>e.id));commit(before);updateProperties();}
+  function duplicate(items=elements.filter(e=>selected.has(e.id)),dx=20,dy=dx){if(!items.length)return;const before=snapshot();const copies=items.map(e=>({...structuredClone(e),id:B.id(),x:e.x+dx,y:e.y+dy}));const graphCopies=new Map();for(const copy of copies){if(copy.graphId){if(!graphCopies.has(copy.graphId))graphCopies.set(copy.graphId,B.id());copy.graphId=graphCopies.get(copy.graphId);}}elements.push(...copies);selected=new Set(copies.map(e=>e.id));commit(before);updateProperties();}
+  let nudge=null;
+  function nudgeSelected(dx,dy) {
+    const ids=[...selected].join(),now=Date.now();
+    // A run of arrow presses is one move, so one Undo takes it back.
+    const repeat=nudge&&nudge.entry===past.at(-1)&&nudge.ids===ids&&now-nudge.at<1000;
+    const before=repeat?null:snapshot();
+    for(const el of elements)if(selected.has(el.id)){el.x+=dx;el.y+=dy;}
+    if(repeat){render();scheduleSave();}else commit(before);
+    nudge={entry:past.at(-1),ids,at:now};
+  }
   function layer(front){if(!selected.size)return;const before=snapshot();if(front){for(let i=elements.length-2;i>=0;i--)if(selected.has(elements[i].id)&&!selected.has(elements[i+1].id))[elements[i],elements[i+1]]=[elements[i+1],elements[i]];}else{for(let i=1;i<elements.length;i++)if(selected.has(elements[i].id)&&!selected.has(elements[i-1].id))[elements[i-1],elements[i]]=[elements[i],elements[i-1]];}commit(before);}
   const desktop = window.chrome?.webview, pendingSaves = new Map();
   if (desktop) {
@@ -866,8 +925,10 @@
   }
   function safeName(){return ($('#file-name').value.trim()||documentName||'Untitled').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');}
   async function saveFile(){if(editing)finishText();try{const name=safeName();const saved=await download(new Blob([JSON.stringify({type:'excalidraw',version:2,source:'Rillboard',elements,background,appState:{viewBackgroundColor:background}},null,2)],{type:'application/json'}),name+'.excalidraw');if(!saved)return;documentName=saved.replace(/\.excalidraw$/i,'');$('#file-name').value=documentName;scheduleSave();toast('Drawing saved. Open this file to continue editing later.');}catch(error){toast('Could not save your drawing: '+error.message);}}
+  // Undo is gone after a restart, so keep the drawing in history before replacing it.
+  function keepVersion(){try{workspace?.checkpoint(workspaceScene());}catch{/* Undo still has it. */}}
   function importDrawing(text,name){
-    try{const parsed=B.parseScene(JSON.parse(text));if(editing)finishText();$$('dialog[open]').forEach(d=>d.close());if($('#presentation-stage').hidden===false)exitPresent();const before=snapshot();elements=parsed.elements;background=parsed.background;selected.clear();documentName=name.replace(/\.(excalidraw|json)$/i,'');$('#file-name').value=documentName;commit(before);fit();toast('Drawing opened. Your previous canvas is available with Undo.');}catch(error){toast(error instanceof SyntaxError?'This file is not valid JSON. Choose an .excalidraw drawing.':error.message);}
+    try{const parsed=B.parseScene(JSON.parse(text));if(editing)finishText();$$('dialog[open]').forEach(d=>d.close());if($('#presentation-stage').hidden===false)exitPresent();keepVersion();const before=snapshot();elements=parsed.elements;background=parsed.background;selected.clear();documentName=name.replace(/\.(excalidraw|json)$/i,'');$('#file-name').value=documentName;commit(before);fit();toast('Drawing opened. Your previous canvas is available with Undo and in Version history.');}catch(error){toast(error instanceof SyntaxError?'This file is not valid JSON. Choose an .excalidraw drawing.':error.message);}
   }
   $('#file-input').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -943,12 +1004,28 @@
   $('#document-input').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)importDocument(file);});
   canvas.addEventListener('dragover',e=>e.preventDefault());canvas.addEventListener('drop',e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file){if(D.kind(file))importDocument(file);else insertImage(file,worldPoint(e));}});
   const selectionFormat='application/x-rillboard-selection';
+  // Sliders, checkboxes and color buttons take no text, so shortcuts still work after using one.
+  function typing(){
+    const el=document.activeElement;
+    return el.isContentEditable||el.tagName==='TEXTAREA'||el.tagName==='INPUT'&&!['range','radio','checkbox','color'].includes(el.type);
+  }
   function boardClipboardActive(){
-    return $('#presentation-stage').hidden!==false && !$('dialog[open]') && !document.activeElement.isContentEditable && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    return $('#presentation-stage').hidden!==false && !$('dialog[open]') && !typing();
+  }
+  let pasted=null;
+  function pasteSelection(data){
+    const items=B.parseScene(JSON.parse(data)).elements,box=B.union(items),area=writingArea();
+    pasted={data,count:pasted?.data===data?pasted.count+1:1};
+    const step=30*pasted.count,x=box.x+box.w/2,y=box.y+box.h/2;
+    const left=(area.left-view.x)/view.zoom,top=(area.top-view.y)/view.zoom,w=area.width/view.zoom,h=area.height/view.zoom;
+    // Paste beside the original, or in the middle of the view when that is out of sight.
+    if(x+step>=left&&x+step<=left+w&&y+step>=top&&y+step<=top+h)duplicate(items,step);
+    else duplicate(items,left+w/2-x+step-30,top+h/2-y+step-30);
   }
   for(const eventName of ['copy','cut'])document.addEventListener(eventName,e=>{
     if(!boardClipboardActive()||!selected.size||!e.clipboardData)return;
     const items=elements.filter(el=>selected.has(el.id));
+    pasted=null;
     e.clipboardData.setData(selectionFormat,JSON.stringify({elements:items}));
     e.clipboardData.setData('text/plain',items.filter(el=>el.type==='text').map(el=>el.text).join('\n')||'Rillboard selection');
     e.preventDefault();
@@ -963,7 +1040,7 @@
     const sceneData=e.clipboardData.getData(selectionFormat);
     if(sceneData){
       e.preventDefault();
-      try{duplicate(B.parseScene(JSON.parse(sceneData)).elements,30);}catch{toast('Could not paste this selection.');}
+      try{pasteSelection(sceneData);}catch{toast('Could not paste this selection.');}
     }
   });
   function closeMenus(){ $('#main-menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false'); }
@@ -974,7 +1051,7 @@
   async function exportPng(){
     try{
       const svg=B.svgDocument(elements,background,$('#export-background').checked),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-      try{const img=new Image();img.src=url;await img.decode();const output=document.createElement('canvas'),scale=Math.min(2,4096/img.width,4096/img.height);output.width=Math.max(1,Math.ceil(img.width*scale));output.height=Math.max(1,Math.ceil(img.height*scale));output.getContext('2d').drawImage(img,0,0,output.width,output.height);const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG export failed');if(await download(blob,safeName()+'.png'))toast('PNG saved to your computer.');}finally{URL.revokeObjectURL(url);}
+      try{const img=new Image();img.src=url;await img.decode();const output=document.createElement('canvas'),scale=Math.min(2,16384/img.width,16384/img.height,Math.sqrt(4e7/(img.width*img.height)));output.width=Math.max(1,Math.ceil(img.width*scale));output.height=Math.max(1,Math.ceil(img.height*scale));output.getContext('2d').drawImage(img,0,0,output.width,output.height);const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG export failed');if(await download(blob,safeName()+'.png'))toast('PNG saved to your computer.');}finally{URL.revokeObjectURL(url);}
     }catch{toast('PNG could not be exported. Try saving as SVG instead.');}
   }
   $('#export-background').addEventListener('change',exportPreview);
@@ -1045,7 +1122,7 @@
       `<section><h3>${name}</h3><div class="shape-grid">${buttons.join('')}</div></section>`).join('');
     openDialog('#shapes-dialog');
   }
-  const actions={'import-document':beginDocumentImport,'import-pdf-word':()=>{closeMenus();$('#document-input').click();},shapes:openShapes,graph:openGraphStudio,'graph-paper':()=>{$('#graph-dialog').close();setTool('graphpaper');},open:()=>{closeMenus();if(desktop)desktop.postMessage(JSON.stringify({type:'open'}));else $('#file-input').click();},save:saveFile,export:openExport,help:()=>openDialog('#help-dialog'),new:()=>openDialog('#reset-dialog'),'confirm-new':()=>{const before=snapshot();elements=[];selected.clear();view={x:0,y:0,zoom:1};documentName='Untitled';$('#file-name').value=documentName;$('#reset-dialog').close();setTool('select');commit(before);},'close-dialog':()=>$$('dialog[open]').forEach(d=>d.close()),'export-svg':exportSvg,'export-png':exportPng,delete:deleteSelected,duplicate:()=>duplicate(),back:()=>layer(false),front:()=>layer(true),'close-library':()=>{$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}};
+  const actions={'import-document':beginDocumentImport,'import-pdf-word':()=>{closeMenus();$('#document-input').click();},shapes:openShapes,graph:openGraphStudio,'graph-paper':()=>{$('#graph-dialog').close();setTool('graphpaper');},open:()=>{closeMenus();if(desktop)desktop.postMessage(JSON.stringify({type:'open'}));else $('#file-input').click();},save:saveFile,export:openExport,help:()=>openDialog('#help-dialog'),new:()=>openDialog('#reset-dialog'),'confirm-new':()=>{keepVersion();const before=snapshot();elements=[];selected.clear();view={x:0,y:0,zoom:1};$('#reset-dialog').close();setTool('select');commit(before);},'close-dialog':()=>$$('dialog[open]').forEach(d=>d.close()),'export-svg':exportSvg,'export-png':exportPng,delete:deleteSelected,duplicate:()=>duplicate(),back:()=>layer(false),front:()=>layer(true),'close-library':()=>{$('#library-panel').hidden=true;$('#library-button').setAttribute('aria-expanded','false');}};
   Object.assign(actions,{boards:openBoards,templates:openTemplates,history:openHistory,'new-board':()=>newBoard(),present,'exit-present':exitPresent,'save-version':()=>workspaceAction(()=>{workspace.checkpoint(workspaceScene());renderHistory();toast('Version saved on this device.');})});
   Object.assign(actions,{undo:()=>undo(),redo:()=>undo(true),'select-all':()=>{setTool('select');selected=new Set(elements.map(el=>el.id));render();updateProperties();},'zoom-in':()=>zoomTo(view.zoom*1.2),'zoom-out':()=>zoomTo(view.zoom/1.2),'zoom-reset':()=>zoomTo(1),fit,settings:()=>openDialog('#settings-dialog'),quit:()=>{if(desktop){desktop.postMessage(JSON.stringify({type:'quit'}));return;}saveLocal();window.close();setTimeout(()=>toast('Your boards are saved. Close this window to exit.'),300);}});
   function setStylePanelOpen(open) {
@@ -1435,9 +1512,13 @@
   $('#opacity').addEventListener('input',e=>showOpacity(e.target.value));$('#opacity').addEventListener('change',e=>setStyle('opacity',+e.target.value));
   document.addEventListener('keydown',e=>{
     if($('#presentation-stage').hidden===false){if(e.key==='Escape'){e.preventDefault();exitPresent();}return;}
-    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+    if(typing())return;
+    const control=document.activeElement.tagName;
+    if(!(e.ctrlKey||e.metaKey)&&(control==='SELECT'||control==='INPUT'&&/^(Arrow|Home|End|Page|Space)/.test(e.code)))return;
     if(e.code==='Space'&&document.activeElement.closest('#properties button, #style-toggle'))return;
     if($('dialog[open]'))return;
+    // Mid-drag, a shortcut would change elements the drag is still holding.
+    if(gesture&&e.key!=='Escape'){e.preventDefault();return;}
     const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
     if(mod){
       if(key==='n'){e.preventDefault();newBoard();return;}
@@ -1452,11 +1533,13 @@
     if(e.shiftKey&&e.code==='Digit1'){fit();return;}if(e.shiftKey&&e.code==='Digit2'){zoomTo(1);return;}
     if(key==='q'){$('#tool-lock').click();return;}
     if(shortcuts[key]){setTool(shortcuts[key],true);return;}
-    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&selected.size){e.preventDefault();const before=snapshot(),step=e.shiftKey?10:1;elements.forEach(el=>{if(selected.has(el.id)){if(e.key==='ArrowLeft')el.x-=step;if(e.key==='ArrowRight')el.x+=step;if(e.key==='ArrowUp')el.y-=step;if(e.key==='ArrowDown')el.y+=step;}});commit(before);}
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&selected.size){e.preventDefault();const step=e.shiftKey?10:1,[dx,dy]={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];nudgeSelected(dx,dy);}
   });
-  document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;canvas.style.cursor='';}});window.addEventListener('blur',()=>{space=false;canvas.style.cursor='';if(gesture)pointerCancel({pointerId:gesture.pointerId});});
+  document.addEventListener('keyup',e=>{if(e.code==='Space'&&space){space=false;eraserSettings();}});window.addEventListener('blur',()=>{space=false;eraserSettings();if(gesture)pointerCancel({pointerId:gesture.pointerId});});
   window.addEventListener('resize',()=>renderViewport(true));window.addEventListener('beforeunload',()=>{if(editing)finishText();saveLocal();});
-  $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
+  // Selecting text in a field and letting go outside the dialog must not close it.
+  let pressedOn=null;document.addEventListener('pointerdown',e=>{pressedOn=e.target;},true);
+  $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d&&pressedOn===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
   // Narrow structured bridge for teaching; no arbitrary script execution from tools.
   function frameTeachingView(bounds,options){
     if(bounds){const area=window.Teacher?.canvasArea()||{left:24,right:24,top:110,bottom:80};

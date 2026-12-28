@@ -13,7 +13,8 @@ launcher copies the app to `~/rillboard-app` and opens it from there.
 
 Use the same browser, profile and installation path to retain browser-local
 boards. Export important boards before moving the app or clearing browser
-data.
+data. When browser storage is full, Rillboard drops the oldest entries in
+Version history so your current drawing keeps saving.
 
 PDF export opens the browser's print window; choose **Save as PDF** there.
 

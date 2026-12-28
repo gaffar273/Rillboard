@@ -55,6 +55,58 @@ test('storage exhaustion does not switch away from the current board or corrupt 
   assert.equal(store.current().id,first);assert.equal(store.read().scene.elements[0].text,'original');
   storage.setItem=set;assert.equal(new Store(storage).list().length,1);
 });
+// Browser storage: a fixed number of characters shared by every key.
+function limited(quota) {
+  const {storage}=setup(), values=new Map();
+  storage.getItem=key=>values.get(key)??null;
+  storage.setItem=(key,value)=>{
+    let used=value.length;for(const [k,v] of values)if(k!==key)used+=v.length;
+    if(used>quota)throw Error('Quota exceeded');
+    values.set(key,value);
+  };
+  return storage;
+}
+test('full browser storage drops the oldest versions and keeps saving the drawing',()=>{
+  const store=new Store(limited(12000));
+  store.create(scene('start'),'Notes');
+  for(let i=0;i<60;i++)store.checkpoint(scene('edit '+i+' '+'x'.repeat(500)));
+  assert.match(store.readScene().elements[0].text,/^edit 59 /);
+  const history=store.history().map(v=>v.scene.elements[0].text.split(' ')[1]);
+  assert.equal(history[0],'59');assert.ok(history.length>3&&history.length<60);
+});
+test('a new board can use room held by the history of another board',()=>{
+  const store=new Store(limited(12000));
+  store.create(scene('start'),'Old');const old=store.current().id;
+  for(let i=0;i<12;i++)store.checkpoint(scene('edit '+i+' '+'x'.repeat(500)));
+  store.create(scene('y'.repeat(6000)),'New');
+  assert.equal(store.readScene().elements[0].text.length,6000);
+  assert.match(store.readScene(old).elements[0].text,/^edit 11 /);
+});
+test('a drawing too large for the device fails without costing any history',()=>{
+  const store=new Store(limited(12000));
+  store.create(scene('start'),'Old');const old=store.current().id;
+  for(let i=0;i<5;i++)store.checkpoint(scene('edit '+i));
+  const kept=store.history().length;
+  assert.throws(()=>store.create(scene('y'.repeat(20000)),'Huge'),/Quota/);
+  assert.equal(store.current().id,old);assert.equal(store.history().length,kept);
+});
+test('boards made in two open windows are all listed',()=>{
+  const {storage,store}=setup();store.create(scene(),'First');
+  const other=new Store(storage);
+  store.create(scene(),'Window one');other.create(scene(),'Window two');
+  store.save(scene('edited'));
+  assert.deepEqual(new Store(storage).list().map(b=>b.name).sort(),['First','Notes','Window two']);
+});
+test('editing one board in two windows keeps the overwritten drawing in history',()=>{
+  const {storage,store}=setup();store.create(scene(),'Notes');store.checkpoint(scene());
+  const other=new Store(storage),now=Date.now;
+  try{
+    Date.now=()=>now()+50;store.save(scene('from window one'));
+    Date.now=()=>now()+90;other.save(scene('from window two'));
+  }finally{Date.now=now;}
+  assert.equal(other.readScene().elements[0].text,'from window two');
+  assert.ok(other.history().some(v=>v.scene.elements[0].text==='from window one'));
+});
 test('missing boards are rejected without changing the active board',()=>{
   const {store}=setup();store.create(scene(),'First');const first=store.current().id;
   assert.throws(()=>store.open('missing'),/not found/);assert.equal(store.current().id,first);

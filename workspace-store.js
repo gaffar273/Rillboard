@@ -35,6 +35,16 @@
       this.storage = storage;
       this.meta = JSON.parse(storage.getItem(KEY) || '{"boards":[],"activeId":null}');
       if (!Array.isArray(this.meta.boards)) throw new Error('The saved workspace could not be read.');
+      this.seen = this.current()?.updatedAt;
+    }
+    // The browser edition can be open in two windows. Start each change from the
+    // stored list, so a board made in the other window is not dropped from it.
+    refresh() {
+      if (this.storage.separateHistory) return;
+      const stored = JSON.parse(this.storage.getItem(KEY) || 'null')?.boards;
+      if (!Array.isArray(stored)) return;
+      const known = new Set(stored.map(b => b.id));
+      this.meta = {...this.meta,boards:[...stored,...this.meta.boards.filter(b => !known.has(b.id))]};
     }
     key(id) { return KEY + ':' + id; }
     readRecord(id = this.meta.activeId) {
@@ -67,10 +77,40 @@
           return {at:version.at,slot:slot++,count:version.scene.elements.length,name:version.scene.name};
         });
       }
-      this.storage.setItem(this.key(id),JSON.stringify(pack({scene,versions:entries})));
+      this.put(id,scene,entries);
     }
-    writeMeta(meta) { this.storage.setItem(KEY,JSON.stringify(meta)); this.meta = meta; }
+    // Browser storage is small and every board shares it. When it is full, saving
+    // the drawing matters more than its oldest versions.
+    put(id,scene,versions) {
+      for (let kept = versions;;) {
+        try { this.storage.setItem(this.key(id),JSON.stringify(pack({scene,versions:kept}))); return; }
+        catch (error) {
+          if (this.storage.separateHistory || !kept.length && !this.freeSpace(id,scene)) throw error;
+          kept = kept.slice(Math.ceil(kept.length/4));
+        }
+      }
+    }
+    // Drop the older half of the longest history among the other boards. Leave
+    // them alone when all of it together could not make enough room.
+    freeSpace(id,scene) {
+      const size = record => JSON.stringify(pack(record)).length;
+      const others = [];
+      for (const board of this.meta.boards) {
+        const raw = board.id !== id && this.storage.getItem(this.key(board.id));
+        if (!raw) continue;
+        const record = unpack(JSON.parse(raw));
+        if (record.versions?.length) others.push({id:board.id,record,spare:raw.length-size({...record,versions:[]})});
+      }
+      const needed = size({scene,versions:[]})-(this.storage.getItem(this.key(id)) || '').length;
+      if (!others.length || others.reduce((sum,o) => sum+o.spare,0) < needed) return false;
+      const {id:other,record} = others.sort((a,b) => b.spare-a.spare)[0];
+      const versions = record.versions.slice(Math.ceil(record.versions.length/2));
+      this.storage.setItem(this.key(other),JSON.stringify(pack({...record,versions})));
+      return true;
+    }
+    writeMeta(meta) { this.storage.setItem(KEY,JSON.stringify(meta)); this.meta = meta; this.seen = this.current()?.updatedAt; }
     list(query = '', folder = '') {
+      this.refresh();
       const term = query.toLocaleLowerCase().trim();
       return this.meta.boards.filter(b => (!folder || b.folder === folder) && (b.name+' '+b.folder).toLocaleLowerCase().includes(term))
         .sort((a,b) => b.updatedAt-a.updatedAt).map(clone);
@@ -81,6 +121,7 @@
       return this.meta.boards.find(b => b.conversationId === id);
     }
     bindConversation(id, boardId = this.meta.activeId) {
+      this.refresh();
       const existing = this.conversation(id), board = this.meta.boards.find(b => b.id === boardId);
       if (!board) throw new Error('Board not found.');
       if (existing && existing.id !== boardId) throw new Error('This conversation already has a board.');
@@ -88,20 +129,25 @@
       this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === boardId ? {...b,conversationId:id} : b)});
     }
     create(scene, name = 'Untitled', folder = '') {
+      this.refresh();
       const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2);
       const board = {id,name:cleanName(name),folder:String(folder).trim(),updatedAt:Date.now()};
       const data = {scene:{...clone(scene),name:board.name},versions:[]};
-      this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
+      this.put(id,data.scene,data.versions);
       this.writeMeta({...this.meta,activeId:id,boards:[...this.meta.boards,board]});
       return clone(data.scene);
     }
     open(id) {
+      this.refresh();
       if (!this.meta.boards.some(b => b.id === id)) throw new Error('Board not found.');
       const scene = this.readScene(id);
       this.writeMeta({...this.meta,activeId:id});
       return scene;
     }
     save(scene, checkpoint = false) {
+      this.refresh();
+      // Another window saved this board since it was read here. Keep that drawing as a version.
+      if (this.current()?.updatedAt !== this.seen) checkpoint = true;
       const old = this.readRecord(), now = Date.now(), versions = [...(old.versions || [])];
       const id = this.meta.activeId;
       const previous = versions[versions.length-1];
@@ -115,9 +161,10 @@
       this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === this.meta.activeId ? {...b,name:cleanName(scene.name),updatedAt:now} : b)});
     }
     organize(name, folder) {
+      this.refresh();
       const data = this.readRecord(), id = this.meta.activeId;
       data.scene.name = cleanName(name);
-      this.storage.setItem(this.key(id),JSON.stringify(pack(data)));
+      this.put(id,data.scene,data.versions || []);
       this.writeMeta({...this.meta,boards:this.meta.boards.map(b => b.id === id ? {...b,name:data.scene.name,folder:String(folder).trim(),updatedAt:Date.now()} : b)});
       return data.scene.name;
     }
@@ -147,6 +194,7 @@
       return clone(scene);
     }
     duplicate(id) {
+      this.refresh();
       const board = this.meta.boards.find(b => b.id === id);
       if (!board) throw new Error('Board not found.');
       return this.create(this.readScene(id),board.name+' (copy)',board.folder);
